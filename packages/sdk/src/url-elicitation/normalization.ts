@@ -44,7 +44,7 @@ export function normalizedOutcome(value: unknown, sensitiveValues: readonly stri
     if (!Array.isArray(sensitiveValues) || !sensitiveValues.every(secret => typeof secret === 'string')) throw new InvalidControlledReply();
     const result = record(value);
     if (Object.keys(result).length !== 1 || typeof result.text !== 'string' || !result.text.length ||
-        Buffer.byteLength(result.text) > 4096 || /https?:|\bbearer\s|\bauthorization\s*:/i.test(result.text) ||
+        Buffer.byteLength(result.text) > 4096 || Buffer.from(result.text).toString('utf8') !== result.text || /https?:|\bbearer\s|\bauthorization\s*:/i.test(result.text) ||
         /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]|\p{Cf}/u.test(result.text) ||
         sensitiveValues.some(secret => secret.length > 0 && (result.text as string).includes(secret))) throw new InvalidControlledReply();
     return result.text;

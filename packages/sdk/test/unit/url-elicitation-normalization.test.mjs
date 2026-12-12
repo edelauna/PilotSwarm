@@ -48,7 +48,7 @@ test('status accepts only exact completion facts, never trusts the authorized la
 });
 test('terminal results use exact bounded plain strings and reject reflected URL/credential material', () => {
     assert.equal(normalizedOutcome({ text: 'effect_done\nDetails' }, []), 'effect_done\nDetails');
-    for (const text of ['', 'x'.repeat(4097), 'https://auth.example.test/?secret=URL_SECRET', 'Bearer credential', 'text\u0000', 'prefix known-sensitive-token suffix', 'bidi\u202e', 'zero\u200b', 'line\u2028', 'paragraph\u2029']) {
+    for (const text of ['', 'x'.repeat(4097), 'https://auth.example.test/?secret=URL_SECRET', 'Bearer credential', 'text\u0000', 'prefix known-sensitive-token suffix', 'bidi\u202e', 'zero\u200b', 'line\u2028', 'paragraph\u2029', 'bad\ud800']) {
         invalid(() => normalizedOutcome({ text }, ['known-sensitive-token']));
     }
     invalid(() => normalizedOutcome({ text: 'safe', hidden: 'URL_SECRET' }, []));
