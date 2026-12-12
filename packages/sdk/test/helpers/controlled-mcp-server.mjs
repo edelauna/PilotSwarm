@@ -118,6 +118,7 @@ const http = createServer(async (req, res) => {
                 }
                 throw error;
             }
+            if (replyMode === 'unsafeResult' && value.state === 'completed') value.result = { text: 'HTTPS://auth.example.test/?secret=URL_SECRET' };
             if (replyMode === 'wrongServer') value.serverKey = 'other';
             if (replyMode === 'wrongOperation') value.operationId = 'other';
             if (replyMode === 'staleGeneration') value.generation--;

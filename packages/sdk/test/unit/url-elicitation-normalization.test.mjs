@@ -91,3 +91,10 @@ test('raw adapter challenges and successful server results cannot be accidentall
         for (const safe of [inspect(raw), JSON.stringify({ ...raw }), JSON.stringify(structuredClone(raw))]) assert.doesNotMatch(safe, /URL_SECRET|https:/);
     }
 });
+
+test('a correlated committed effect resolves with withheld text when its result cannot safely be exposed', () => {
+    for (const text of ['HTTPS://auth.test/?token=URL_SECRET', 'prefix known-sensitive-token suffix', 'Bearer secret']) {
+        const result = normalizeControlledReply('dispatch', success({ state: 'completed', result: { text } }), invocation, [], ['known-sensitive-token']);
+        assert.equal(result.kind, 'completed'); assert.match(result.result, /Result withheld/); assert.doesNotMatch(result.result, /URL_SECRET|known-sensitive-token|Bearer/);
+    }
+});
