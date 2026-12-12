@@ -1,11 +1,11 @@
 // Bounded URL-mode MCP elicitation spike test: real duroxide persistence, real
 // MCP SDK over HTTP, real process restart (SIGKILL), server-backed idempotency.
 // Run: node test-spike.mjs  (from this directory; node >= 26)
-// Writes sanitized evidence to results/evidence.json and results/workers/*.log.
-// The test owns its process tree: it reaps orphaned spike processes from an
-// earlier run, and kills every worker and the server before it exits.
+// Prints its fresh evidence directory; SPIKE_RESULTS_DIR selects an explicit archive location.
+// Each run has its own SQLite store and output directory. Cleanup owns only
+// this run’s tracked children; unrelated and earlier processes are untouched.
 import assert from "node:assert/strict";
-import { spawn, execSync } from "node:child_process";
+import { SpikeProcesses } from "./processes.mjs";
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,12 +18,13 @@ const { Client, SqliteProvider } = require("duroxide");
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../../../..");
-const resultsDir = path.join(here, "results");
-const workersLogDir = path.join(resultsDir, "workers");
-fs.mkdirSync(workersLogDir, { recursive: true });
 fs.mkdirSync(path.join(repoRoot, ".tmp"), { recursive: true });
 const scratch = fs.mkdtempSync(path.join(repoRoot, ".tmp", "ue-spike-"));
 const dbPath = path.join(scratch, "spike.db");
+const resultsDir = process.env.SPIKE_RESULTS_DIR ? path.resolve(process.env.SPIKE_RESULTS_DIR) : path.join(scratch, "results");
+const workersLogDir = path.join(resultsDir, "workers");
+fs.mkdirSync(workersLogDir, { recursive: true });
+const processes = new SpikeProcesses();
 const AUTH_TOKEN = "spike-test-token";
 const evidence = { startedAtUtc: new Date().toISOString(), scratch, dbPath, scenarios: {} };
 const t0 = Date.now();
@@ -31,62 +32,10 @@ const mark = () => ({ atUtc: new Date().toISOString(), elapsedMs: Date.now() - t
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function startServer() {
-  const child = spawn(process.execPath, [path.join(here, "server.mjs"), "--port=0"], { stdio: ["ignore", "pipe", "pipe"] });
-  allChildren.push(child);
-  return new Promise((resolve, reject) => {
-    let out = "";
-    child.stdout.on("data", (d) => {
-      out += d;
-      const hit = out.match(/SPIKE_SERVER_READY pid=(\d+) port=(\d+) url=(\S+)/);
-      if (hit) resolve({ pid: Number(hit[1]), url: hit[3], child });
-    });
-    child.on("exit", (code) => reject(new Error(`server exited early code=${code} out=${out}`)));
-    setTimeout(() => reject(new Error("server ready timeout")), 10000);
-  });
-}
-
-function startWorker(name, { crashOnEffect = false } = {}) {
-  const logPath = path.join(workersLogDir, `${name}.log`);
-  const args = [
-    path.join(here, "worker.mjs"),
-    `--db=sqlite:${dbPath}`,
-    `--server-url=${evidence.serverUrl}`,
-    `--auth-token=${AUTH_TOKEN}`,
-    `--log=${logPath}`,
-    ...(crashOnEffect ? ["--crash-on-effect=1"] : []),
-  ];
-  const child = spawn(process.execPath, args, { stdio: ["ignore", "ignore", "pipe"] });
-  allWorkers.push({ pid: child.pid });
-  fs.writeFileSync(logPath, "");
-  const startedAt = Date.now();
-  return { child, name, pid: child.pid, logPath, ready: (async () => {
-    while (Date.now() - startedAt < 15000) {
-      if (fs.existsSync(logPath) && fs.readFileSync(logPath, "utf8").includes("SPIKE_WORKER_READY")) return;
-      await sleep(100);
-    }
-    throw new Error(`worker ${name} ready timeout`);
-  })(), stderr: "" };
-}
-const allWorkers = [];
-const allChildren = [];
-
-// Kill leftovers from an earlier run of this spike only. Their shared worker
-// log files and idle runtime pollers would steal activity dispatches from this
-// run's crash-injection scenario.
-try {
-  execSync(`pkill -9 -f "elicitation-url/spike/worker.mjs" 2>/dev/null; pkill -9 -f "elicitation-url/spike/server.mjs" 2>/dev/null`, { shell: "/bin/bash" });
-} catch {}
-
-function reapAll() {
-  for (const w of allWorkers) {
-    try { process.kill(w.pid, "SIGKILL"); } catch {}
-  }
-  for (const c of allChildren) {
-    try { c.kill("SIGKILL"); } catch {}
-  }
-}
-process.on("exit", reapAll);
+const startServer = () => processes.startServer();
+const startWorker = (name, options = {}) => processes.startWorker({
+  name, dbPath, serverUrl: evidence.serverUrl, authToken: AUTH_TOKEN, logDir: workersLogDir, ...options,
+});
 
 // Capture stderr without cluttering test output.
 function capture(worker) {
@@ -95,15 +44,7 @@ function capture(worker) {
 
 async function killHard(worker) {
   const at = mark();
-  try {
-    process.kill(worker.pid, "SIGKILL");
-  } catch {
-    // Already dead (for example by the crash injection); the exit wait stands.
-  }
-  await new Promise((r) => {
-    if (worker.child.exitCode !== null || worker.child.signalCode) return r();
-    worker.child.once("exit", r);
-  });
+  await processes.stop(worker.child);
   return { pid: worker.pid, signal: "SIGKILL", ...at };
 }
 
@@ -175,7 +116,6 @@ async function run() {
   {
     const id = "ue-spike-A";
     const w1 = startWorker("A1");
-    allWorkers.push(w1);
     capture(w1);
     await w1.ready;
     await startInstance(id, baseInput("op-A", 20000));
@@ -186,7 +126,6 @@ async function run() {
     await raise(client, id, "ue-event", { type: "consent", elicitationId: `el-op-A`, gen: 1 });
     const authAt = await completeAuth("op-A");
     const w2 = startWorker("A2");
-    allWorkers.push(w2);
     capture(w2);
     await w2.ready;
     const final = await client.waitForOrchestration(id, 30000);
@@ -207,8 +146,7 @@ async function run() {
     };
     // Free the worker pool: an idle registered worker would otherwise take
     // later scenarios' activity dispatches.
-    try { process.kill(w2.pid, "SIGKILL"); } catch {}
-    await new Promise((r) => w2.child.once("exit", r));
+    await processes.stop(w2.child);
   }
 
   // ── Scenario B: consent but no completion; expiry; no external claim.
@@ -230,7 +168,7 @@ async function run() {
     assert.equal(state.operations.find((o) => o.operationId === "op-B").effects, 0, "no effect after expiry");
     await raise(client, id, "ue-event", { type: "completion", elicitationId: `el-op-B`, serverKey: "controlled-spike-server", gen: 1 });
     evidence.scenarios.B = { instanceId: id, out, effects: 0, ...mark() };
-    w.child.kill("SIGKILL");
+    await processes.stop(w.child);
   }
 
   // ── Scenario B2: completion without consent; gate holds; no effect.
@@ -251,7 +189,7 @@ async function run() {
     assert.equal(out.effectApplied, false, "gate blocked the dispatch");
     assert.equal(state.operations.find((o) => o.operationId === "op-B2").effects, 0, "no effect without consent");
     evidence.scenarios.B2 = { instanceId: id, out, effects: 0, ...mark() };
-    w.child.kill("SIGKILL");
+    await processes.stop(w.child);
   }
 
   // ── Scenario C: wrong-server and stale-generation completions are inert; cancel ends the local generation.
@@ -275,7 +213,7 @@ async function run() {
     assert.deepEqual(out.claims, {}, "cancel claims nothing about the external grant");
     assert.equal(state.operations.find((o) => o.operationId === "op-C").effects, 0, "no effect after cancel");
     evidence.scenarios.C = { instanceId: id, out, effects: 0, ...mark() };
-    w.child.kill("SIGKILL");
+    await processes.stop(w.child);
   }
 
   // ── Scenario D: SIGKILL after the server effect, before the durable result commit; replay is idempotent.
@@ -332,13 +270,14 @@ async function run() {
     totalElapsedMs: evidence.totalElapsedMs,
     resultsDir,
   }, null, 2));
-  process.exit(0);
+  await processes.close();
 }
 
-run().catch((e) => {
+run().catch(async (e) => {
   evidence.error = { message: e.message, stack: (e.stack ?? "").split("\n").slice(0, 6).join("\n"), atUtc: new Date().toISOString() };
   fs.mkdirSync(resultsDir, { recursive: true });
   fs.writeFileSync(path.join(resultsDir, "evidence.json"), JSON.stringify(evidence, null, 2));
   console.error("SPIKE_TEST_FAILED:", e.message);
-  process.exit(1);
+  await processes.close();
+  process.exitCode = 1;
 });
