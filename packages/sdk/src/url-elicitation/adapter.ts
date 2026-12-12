@@ -8,7 +8,7 @@ export const URL_ELICITATION_PROTOCOL = '2025-11-25';
 export const CONTROLLED_SERVER_CAPABILITY = 'io.pilotswarm/url-elicitation';
 export const CONTROLLED_SERVER_CONTRACT = Object.freeze({
     version: 1, noEffectPrepare: true, authenticatedStatus: true,
-    operationScopedDedup: true, resultReplay: true,
+    operationScopedDedup: true, resultReplay: true, challengeReplay: true, generationFencing: true,
 });
 export interface ControlledServerConfig {
     serverKey: string;
@@ -76,7 +76,7 @@ export class ControlledMcpClient {
         if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.hash ||
             !/^[A-Za-z0-9_.-]{1,128}$/.test(config.serverKey) ||
             !config.tools.length || config.tools.length > MAX_TOOLS ||
-            config.tools.some(name => !/^[A-Za-z0-9_.-]{1,128}$/.test(name)) ||
+            config.tools.some(name => !/^[A-Za-z0-9_.-]{1,128}$/.test(name) || (Object.values(CONTROLLED_METHODS) as readonly string[]).includes(name)) ||
             new Set(config.tools).size !== config.tools.length ||
             (config.timeoutMs !== undefined && (!Number.isInteger(config.timeoutMs) || config.timeoutMs < 1 || config.timeoutMs > 10_000))) {
             throw new ControlledServerError('configuration');
