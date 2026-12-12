@@ -8,7 +8,7 @@ export const URL_ELICITATION_PROTOCOL = '2025-11-25';
 export const CONTROLLED_SERVER_CAPABILITY = 'io.pilotswarm/url-elicitation';
 export const CONTROLLED_SERVER_CONTRACT = Object.freeze({
     version: 1, noEffectPrepare: true, authenticatedStatus: true,
-    operationScopedDedup: true, resultReplay: true, challengeReplay: true, generationFencing: true,
+    operationScopedDedup: true, resultReplay: true, challengeReplay: true, generationFencing: true, generationResolution: true,
 });
 export interface ControlledServerConfig {
     serverKey: string;
@@ -139,6 +139,11 @@ export class ControlledMcpClient {
         return this.controlledRequest('status', input);
     }
 
+    /** Fences this generation without a protected effect; returns known applied or definitively not applied. */
+    async resolveGeneration(input: ControlledInvocation): Promise<ControlledReply> {
+        return this.controlledRequest('resolve', input);
+    }
+
     async dispatch(input: ControlledInvocation, admission: CommittedDispatch): Promise<ControlledReply> {
         return this.controlledRequest('dispatch', input, admission);
     }
@@ -171,11 +176,11 @@ export class ControlledMcpClient {
             }
             const value = JSON.parse(result.content[0].text);
             this.assertReplyIdentity(value, invocation);
-            const states = method === 'prepare' ? ['ready', 'completed'] : method === 'status' ? ['pending', 'authorized', 'completed'] : ['completed'];
+            const states = method === 'prepare' ? ['ready', 'completed'] : method === 'status' ? ['pending', 'authorized', 'completed'] : method === 'resolve' ? ['completed', 'not_applied'] : ['completed'];
             if (typeof value.state !== 'string' || !states.includes(value.state)) throw new ControlledServerError('request');
             return new EphemeralControlledResult(value);
         } catch (error) {
-            if (error instanceof McpError && error.code === -32042) {
+            if (method !== 'resolve' && error instanceof McpError && error.code === -32042) {
                 // SDK 1.29.0 keeps elicitation items but discards other top-level -32042 data.
                 // MCP URL params support namespaced _meta; fence every item before reconstructing context.
                 try {

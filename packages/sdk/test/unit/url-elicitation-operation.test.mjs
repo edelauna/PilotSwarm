@@ -213,3 +213,31 @@ test('refused and stale generations cannot mutate after grant restoration; a fre
         assert.equal((await f.command('inspect')).effects, 1);
     } finally { await f.close(); await rm(dir, { recursive: true, force: true }); }
 });
+
+test('generation resolution fences a never-sent or refused dispatch and cannot overwrite a committed result', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'controlled-resolve-'));
+    let f = await start(join(dir, 'server.sqlite'));
+    try {
+        await f.client.prepare(input());
+        assert.equal((await f.client.resolveGeneration(input())).value.state, 'not_applied');
+        await f.command('grant', true);
+        assert.equal((await f.client.dispatch(input(), admission(input()))).kind, 'url_required');
+        assert.equal((await f.command('inspect')).effects, 0);
+        await f.client.prepare(input(2));
+        await f.client.dispatch(input(2), admission(input(2)));
+        const resolved = await f.client.resolveGeneration(input(2));
+        assert.equal(resolved.value.state, 'completed'); assert.equal(resolved.value.result.text, 'effect_done');
+        assert.equal((await f.command('inspect')).effects, 1);
+    } finally { await f.close(); await rm(dir, { recursive: true, force: true }); }
+});
+test('cross-process dispatch and resolution serialize to one effect or a durable no-effect fence', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'controlled-resolve-race-')), database = join(dir, 'server.sqlite');
+    const a = await start(database), b = await start(database);
+    try {
+        await a.client.prepare(input()); await a.command('grant', true);
+        const [dispatched, resolved] = await Promise.all([a.client.dispatch(input(), admission(input())), b.client.resolveGeneration(input())]);
+        const state = await a.command('inspect');
+        if (resolved.value.state === 'not_applied') { assert.equal(dispatched.kind, 'url_required'); assert.equal(state.effects, 0); }
+        else { assert.equal(dispatched.value.state, 'completed'); assert.equal(state.effects, 1); }
+    } finally { await a.close(); await b.close(); await rm(dir, { recursive: true, force: true }); }
+});

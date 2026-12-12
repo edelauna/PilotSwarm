@@ -27,7 +27,7 @@ export function operationIdForInvocation(sessionId: string, committedTurnKey: st
 }
 export const CONTROLLED_CORRELATION_META = 'io.pilotswarm/url-operation';
 export const CONTROLLED_METHODS = Object.freeze({
-    prepare: 'pilotswarm_prepare', status: 'pilotswarm_authorization_status', dispatch: 'pilotswarm_dispatch',
+    prepare: 'pilotswarm_prepare', status: 'pilotswarm_authorization_status', dispatch: 'pilotswarm_dispatch', resolve: 'pilotswarm_resolve_generation',
 });
 /** Ephemeral adapter-only value. Encrypt challenges before activity return/history/publication. */
 export class EphemeralUrlRequired {

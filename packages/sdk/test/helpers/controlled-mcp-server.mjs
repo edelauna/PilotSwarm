@@ -49,6 +49,12 @@ function perform(name, a) {
         let current = db.prepare('SELECT * FROM operations WHERE id=?').get(a.operationId);
         if (current && current.binding !== binding) throw new McpError(-32602, 'binding_conflict');
         if (current?.result) { db.exec('COMMIT'); return reply(a, { state: 'completed', result: JSON.parse(current.result) }); }
+        if (name === CONTROLLED_METHODS.resolve) {
+            if (!current || current.generation !== a.generation) throw new McpError(-32602, 'unknown_generation');
+            db.prepare('UPDATE operations SET refused=1,required=1 WHERE id=?').run(a.operationId);
+            db.exec('COMMIT');
+            return reply(a, { state: 'not_applied' });
+        }
         if (name === CONTROLLED_METHODS.prepare) {
             if (!current) {
                 if (a.generation !== 1) throw new McpError(-32602, 'unknown_generation');
@@ -98,7 +104,7 @@ const http = createServer(async (req, res) => {
         } });
         server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [
             { name: 'protected_write', inputSchema: { type: 'object' } },
-            ...Object.values(CONTROLLED_METHODS).map(name => ({ name, description: 'Controlled adapter interface', inputSchema: { type: 'object' }, annotations: { readOnlyHint: name !== CONTROLLED_METHODS.dispatch } })),
+            ...Object.values(CONTROLLED_METHODS).map(name => ({ name, description: 'Controlled adapter interface', inputSchema: { type: 'object' }, annotations: { readOnlyHint: name !== CONTROLLED_METHODS.dispatch && name !== CONTROLLED_METHODS.resolve } })),
         ] }));
         server.setRequestHandler(CallToolRequestSchema, async request => {
             if (request.params.name === 'protected_write') throw new McpError(-32602, 'controlled_adapter_required');
