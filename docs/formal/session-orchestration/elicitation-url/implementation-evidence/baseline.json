@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-12",
+  "sourceBaseline": "03c00d0d3175857afd5893ffc895bffaac5d4a19",
+  "packetCommit": "988f56fab27fa499615842152a5a958e9bcfc032",
+  "node": "26.13.1",
+  "checks": [
+    {
+      "command": "npm run build",
+      "result": "passed",
+      "tier": "local credential-free workspace build"
+    },
+    {
+      "command": "npm run test:unit --workspace=pilotswarm-sdk",
+      "result": "passed",
+      "tests": 3302,
+      "skipped": 0,
+      "tier": "local SDK unit"
+    },
+    {
+      "command": "npm exec --workspace=pilotswarm-sdk -- vitest run test/local/scripted-harness.test.js -t 'runs scripted turns with real native tools and captures requests'",
+      "result": "passed",
+      "tests": 1,
+      "unselectedTests": 3,
+      "durationSeconds": 13.61,
+      "tier": "local PostgreSQL + real Copilot CLI + scripted endpoint",
+      "credentialsRemoved": [
+        "GITHUB_TOKEN",
+        "GH_TOKEN",
+        "COPILOT_PROVIDER_API_KEY",
+        "ANTHROPIC_API_KEY"
+      ],
+      "copilotHome": "fresh isolated directory",
+      "database": "dedicated disposable PostgreSQL 16 container on loopback"
+    }
+  ],
+  "notClaimed": [
+    "clean GitHub Actions VM",
+    "feature implementation tests",
+    "HorizonDB coverage",
+    "full account-backed integration suite",
+    "production suspension/recovery correctness"
+  ]
+}

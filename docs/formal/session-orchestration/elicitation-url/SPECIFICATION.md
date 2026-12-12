@@ -669,3 +669,18 @@ against a local mock server; their scripts are copied into
 The spike implementation took about 35 minutes by its author's own
 account; no full active-work total was recorded, and no process or review
 transcript is archived here beyond the labeled findings above.
+
+
+## Accepted production integration boundary, 2026-12-12
+
+[IMPLEMENTATION-DECISIONS.md](IMPLEMENTATION-DECISIONS.md) records the contract
+converged through adversarial review. Production requires a server-enforced
+no-effect challenge/prepare request before a separate locally gated idempotent
+dispatch. This closes the early-first-effect window on activity redelivery;
+ordinary mutation retries cannot safely substitute for challenge preparation.
+
+The historical TLA model abstracts the authorization gate only. It does not
+model worker activity suspension, SDK result delivery, dispatch-start
+linearization, session Stop, or production continue-as-new. The implementation
+tickets own those explicit tests; the bounded model is not proof of them.
+The frozen spike and historical run bindings remain unchanged.
