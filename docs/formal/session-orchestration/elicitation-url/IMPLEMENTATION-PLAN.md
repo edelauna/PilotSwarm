@@ -26,11 +26,11 @@ Reusable production surfaces (extend these; do not duplicate them):
 
 | Surface | Location |
 |---|---|
-| Two-task dequeue/timer race | [`queue.ts`](../../../../packages/sdk/src/orchestration/queue.ts#L885) |
+| Two-task dequeue/timer race | [`queue.ts`](../../../../packages/sdk/src/orchestration/queue.ts#L964) |
 | Prompt-producing answer reducer | [`queue.ts`](../../../../packages/sdk/src/orchestration/queue.ts#L1521) |
 | Session-message admission and prompt envelope | [`session-messages.ts`](../../../../packages/sdk/src/session-messages.ts#L138) |
 | Session resume path | [`session-manager.ts`](../../../../packages/sdk/src/session-manager.ts#L2251) |
-| Event batch flush | [`session-proxy.ts`](../../../../packages/sdk/src/session-proxy.ts#L148) |
+| Event batch flush | [`session-proxy.ts`](../../../../packages/sdk/src/session-proxy.ts#L297) |
 | Session status read for reconnect | [`session-status.ts`](../../../../packages/sdk/src/session-status.ts#L1) |
 | Host transport | [`node-sdk-transport.js`](../../../../packages/app/host/src/node-sdk-transport.js#L1) |
 | Web management client | [`web-management-client.ts`](../../../../packages/sdk/src/web/web-management-client.ts#L1) |
@@ -46,7 +46,7 @@ bridge, and the public projection events.
 `processAnswer` and `sendInternalSessionMessage` both end in model prompts,
 so neither is a direct semantic reuse path for a typed wake. The production
 timer queue rehydrates and coalesces turn timers
-([`queue.ts`](../../../../packages/sdk/src/orchestration/queue.ts#L90)); U06
+([`queue.ts`](../../../../packages/sdk/src/orchestration/queue.ts#L295)); U06
 persists its own deadline once and does not reuse that restoration path.
 
 ## Recommended next steps
@@ -72,6 +72,15 @@ persists its own deadline once and does not reuse that restoration path.
 5. Implement one ticket per PR, with its own tests. Refresh implementation
    references in each PR that changes their target; retain historical evidence
    bindings. There is no final documentation-only or validation-only ticket.
+
+## Accepted implementation decisions
+
+[IMPLEMENTATION-DECISIONS.md](IMPLEMENTATION-DECISIONS.md) records the converged
+contract after [adversarial review](ADVERSARIAL-REVIEW.md). It supersedes ambiguous
+implementation details in the original drafts below. The full no-effect challenge,
+activity-suspension, owner-only authorization, secret storage and portable CI
+requirements apply to each affected ticket. Evidence remains feasibility evidence;
+production tests must establish the new boundaries.
 
 ## Ticket sizing and common release policy
 
@@ -118,17 +127,17 @@ browser coverage uses the existing Playwright runner
 ([`playwright.config.mjs`](../../../../packages/app/web/playwright.config.mjs)).
 Every ticket states the additional cases it owns below.
 
-Any PR changing a replayed generator or helper freezes the current latest
-byte-for-byte, creates the next version, updates registry/version wiring, and
-verifies existing serialization and replay. The latest is 1.0.86 at the
-baseline commit; the frozen copies and registry list live in
-[`orchestration-registry.ts`](../../../../packages/sdk/src/orchestration-registry.ts#L20).
-Allocate the actual next version when landing each PR. Do not preassign one
-version number to multiple PRs or edit the frozen spike 1.0.0
-([`urlElicitationOrchestration.ts`](spike/urlElicitationOrchestration.ts#L51)).
-Preserve the compatibility floor at 1.0.82
-([`orchestration-version.ts`](../../../../packages/sdk/src/orchestration-version.ts#L17))
-unless a separately justified compatibility decision changes it.
+U03–U12 add new modules outside `src/orchestration/`, explicitly new activity
+contracts and test-only owner wrappers. They must leave deployed replayed
+behavior and legacy activity inputs unchanged. U13a performs the atomic session
+integration: freeze 1.0.86 using the repository’s directory/literal/hash-test
+procedure, open the next version, register V7 activity names and capability
+routing, and integrate `externalHold`, queues and carry state with defaults off.
+Update retained-version, latest-version and source-version assertions in that PR.
+U13b adds operator configuration, docs and enablement coverage without generator
+edits. U13a is explicitly larger than one point; keep its mechanical freeze in
+a separate commit for review. If an earlier PR changes replayed behavior, it
+requires its own version. Never edit a deployed generator/helper graph in place.
 
 ## Ticket drafts
 
@@ -248,8 +257,8 @@ consent, navigation, completion and outcome. No production record exists.
 
 **Developer notes**
 
-- Add the versioned owner path and opt-in capability at the adapter activity
-  boundary. Record operation/turn correlation, immutable call identity,
+- Add the owner record schema and persistence helpers outside the deployed
+  orchestration tree; use a test-only owner wrapper until U13a integration. Record operation/turn correlation, immutable call identity,
   generation, required elicitation set, initial absolute deadline and terminal
   outcome. Per
   [PENDING-TOOL-PROBE.md](PENDING-TOOL-PROBE.md#implementation-implications),
@@ -274,9 +283,10 @@ navigation and genuine completion. A completion alone is insufficient.
 
 **Developer notes**
 
-- In a new owner version, consume typed durable queue events and race dequeue
+- In a new, unreachable owner helper and test-only wrapper, consume typed
+  durable queue events and race dequeue
   against one durable timer. Reuse the existing two-task race pattern at
-  [`queue.ts`](../../../../packages/sdk/src/orchestration/queue.ts#L885) and the
+  [`queue.ts`](../../../../packages/sdk/src/orchestration/queue.ts#L964) and the
   spike's durable mailbox loop
   ([`urlElicitationOrchestration.ts`](spike/urlElicitationOrchestration.ts#L148)).
   The deadline is persisted once at operation creation and never recomputed.
@@ -285,8 +295,9 @@ navigation and genuine completion. A completion alone is insufficient.
   strictly before deadline to settle; expiry wins ties. Cancel and timeout
   close the local generation, with no claim about the external grant.
 - Dispatch U03's exact operation only after the complete gate; terminal and
-  duplicate arrivals are inert. Record sanitized rejection reasons. Publish
-  closed phases on every terminal path, including dispatch failure (L2).
+  duplicate arrivals are inert. Record sanitized rejection reasons. Write
+  terminal owner records on every path, including dispatch failure (L2); U10
+  alone derives and publishes projections.
 - SDK local tests own gate permutations for two URLs, completion-before-consent,
   missing navigation, deadline ties, status queries straddling deadline, cancel
   races, queued events while parked, worker absent past deadline and restart.
@@ -320,7 +331,7 @@ and whole-turn replay violate the ended-request safe-retry contract.
   history, preserving the recorded operation result for recovery. Refusal of a
   duplicate alone must not be interpreted as proof of successful delivery.
 - SDK local tests: completion resumes the correct invocation with its result,
-  without a user message; crash around delivery; duplicate wake; stale turn;
+  without a user message; crash around delivery; duplicate delivery; stale turn;
   session closed while waiting; failure/cancel/timeout results. A live supported
   SDK test must show a multi-step task continues without a nudge and without
   replaying an earlier effect. Capture sanitized evidence; run SDK/replay checks.
@@ -346,8 +357,8 @@ commands require a distinct, authorized durable queue route.
   Reuse the target-state and cross-owner admission checks those helpers
   already run. Include operation/generation and elicitation identity where
   relevant. Reject unknown fields and bad reasons.
-- Queue consent, navigation and cancellation independently to U06. Wake is an
-  internal trusted command from U07, never a browser completion assertion.
+- Queue consent, navigation and cancellation independently to U06. U07 owns its internal delivery handoff. No public wake or completion command
+  is admitted here.
   Both `processAnswer`
   ([`queue.ts`](../../../../packages/sdk/src/orchestration/queue.ts#L1521)) and
   `sendInternalSessionMessage` end in model prompts, so neither is a direct
@@ -396,7 +407,7 @@ machine would diverge from the durable operation, as the spike's L2 illustrates.
 - Derive public projections from U06's record; the owner stays the sole
   writer and projections are read-only. Add event/schema and immediate flush
   handling next to the existing event batcher flush
-  ([`session-proxy.ts`](../../../../packages/sdk/src/session-proxy.ts#L148))
+  ([`session-proxy.ts`](../../../../packages/sdk/src/session-proxy.ts#L297))
   and `managed-session.ts`, plus a reconnect read through the existing session
   status plumbing ([`session-status.ts`](../../../../packages/sdk/src/session-status.ts#L1)).
   Include operation, generation, safe server/destination display, deadline,
@@ -475,7 +486,7 @@ all required runtime/client capabilities satisfy the implemented contract.
 - Wire opt-in server capability configuration into controlled tool routing.
   Default off; reject incomplete protocol/status/dedup capability configuration
   before invocation. Publish user/developer configuration and recovery guidance
-  in this PR, including unsupported direct callbacks and local-only cancellation.
+  in this PR, including unsupported direct callbacks, no-auth portals, and local-only cancellation.
 - Own the rollout behavior: old-version sessions cannot receive new commands;
   disablement blocks new admissions while existing operations drain safely.
   Do not remove registered versions or silently move pending operations.
@@ -518,9 +529,9 @@ Proposed branch and PR flow, one branch per ticket in stack order:
 
 1. Create the branch from its stack predecessor, for example
    `git switch -c elicitation/u03-adapter-dedup`, then push it to the fork.
-2. Open the PR with `gh pr create --repo <fork> --base <predecessor-branch-or-main>
+2. Open the PR with `gh pr create --repo edelauna/PilotSwarm --base <predecessor-branch-or-main>
    --head <branch> --title "..." --body "..."`.
-3. Rebase the dependent branch when a lower layer changes, then force-push it.
+3. Rebase the dependent branch when a lower layer changes, then push with `--force-with-lease`.
    Use `gh pr edit --base` to re-point a PR whose predecessor moved.
 4. Start the next branch from the updated base after a merge.
 
@@ -531,7 +542,11 @@ is outside this plan.
 Each description links its ticket, names the base and dependent PR, explains
 behavior, records exact verification and replay compatibility, and states what
 keeps the feature disabled. Re-run affected checks after stack updates;
-full CI must qualify the actual head SHA. Configure the fork's workflows using
+Record the exact head SHA, command and coverage tier. The protected full
+Tests workflow is not the fork stack gate. Add a credential-free feature-local
+workflow for PostgreSQL/scripted-CLI and browser tests on every PR base; verify
+it actually runs in the fork. Do not claim unrun HorizonDB or account-backed
+integration coverage. Configure the fork's workflows using
 the repository's local tests and CI setup guide; upstream maintainer-triggered
 CI is not a dependency of this fork-only implementation.
 
@@ -545,3 +560,38 @@ cross-generation deduplication, two-URL gate coverage, typed continuation,
 absolute deadlines and identity fences. The spike and probe demonstrate
 feasibility for those areas; the release tickets still own the production
 proofs.
+
+
+## Executable slices after adversarial review
+
+Original U01–U13 IDs remain feature workstream references. Larger workstreams
+are split below; their parent issues are tracking containers with no additional
+story-point estimate. Each executable slice includes its implementation and tests.
+U13a is an explicit larger atomic-integration exception. No tests-only tickets
+are introduced.
+
+| Slice | Workstream | Responsibility |
+|---|---|---|
+| U03a | U03 | Add the pinned controlled-MCP client and portable fork test job |
+| U03b | U03 | Enforce no-effect preparation and server-backed operation idempotency |
+| U05a | U05 | Store authorization challenges with deployment-key encryption |
+| U05b | U05 | Persist immutable pending-operation identity and bounded admission |
+| U06a | U06 | Reduce fenced consent, navigation and cancellation envelopes |
+| U06b | U06 | Implement the absolute-deadline gate and dispatch boundary |
+| U07a | U07 | Declare controlled tools without handlers and preserve grants |
+| U07b | U07 | Checkpoint a suspended external call without ending the SDK request |
+| U07c | U07 | Resume pending results and reconcile delivery across lifecycle changes |
+| U08a | U08 | Reject internal control-envelope forgery through generic session events |
+| U08b | U08 | Admit owner-only authorization commands with hard enforcement |
+| U11a | U11 | Validate authorization destinations against exact server host policy |
+| U11b | U11 | Retrieve protected URLs and record explicit navigation intent |
+| U12a | U12 | Render a durable-state authorization card across reconnect |
+| U12b | U12 | Wire explicit approval, navigation and cancellation controls |
+| U13a | U13 | Integrate the versioned external hold and V7 continuation path |
+| U13b | U13 | Expose explicit server opt-in and finish fork rollout guidance |
+
+U01, U02, U04, U09 and U10 retain their own executable issues. The generic event
+guard U08a can land independently before command admission. The portable feature
+workflow ships with U03a and grows with each behavior slice. Implement the
+remaining slices in dependency order; keep the original landing order where
+independent changes do not require another base.
