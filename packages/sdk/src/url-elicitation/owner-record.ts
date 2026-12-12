@@ -1,3 +1,4 @@
+import { isPublicOutcomeText } from './outcome-safety.js';
 import { isIP } from 'node:net';
 import { createHash } from 'node:crypto';
 import { operationIdForInvocation } from './operation-contract.js';
@@ -7,7 +8,7 @@ import { URL_ELICITATION_RECORD_PREFIX } from '../session-event-admission.js';
 export const MAX_OWNER_RECORD_BYTES = 16 * 1024;
 export const MAX_RETAINED_OPERATIONS = 16;
 const INDEX_KEY = `${URL_ELICITATION_RECORD_PREFIX}index`;
-export type OperationPhase = 'open' | 'dispatching' | 'outcome-recorded' | 'delivering' | 'delivered' | 'delivery_unknown' | 'closed';
+export type OperationPhase = 'open' | 'dispatching' | 'effect_unknown' | 'outcome-recorded' | 'delivering' | 'delivered' | 'delivery_unknown' | 'closed';
 export interface UrlOperationRecord {
     version: 1;
     revision: number;
@@ -31,6 +32,7 @@ export interface UrlOperationRecord {
     authorizationRequired: boolean;
     requirements: Array<{ elicitationId: string; hostname: string; consent: boolean; navigated: boolean; completed: boolean }>;
     dispatchStartedAtMs?: number;
+    effectResolution?: 'not_applied' | 'completed';
     authorizationEnd?: 'declined' | 'cancelled' | 'timed_out' | 'authorization_unavailable' | 'permission_changed' | 'unsupported_context';
     closedBy?: 'stopped' | 'deleted' | 'session_closed';
     deliveryEvidence?: { toolCallId: string; resultDigest: string; eventId: string };
@@ -55,11 +57,11 @@ const same = (left: unknown, right: unknown): boolean => {
         ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
     return canonical(left) === canonical(right);
 };
-const phases: OperationPhase[] = ['open', 'dispatching', 'outcome-recorded', 'delivering', 'delivered', 'delivery_unknown', 'closed'];
+const phases: OperationPhase[] = ['open', 'dispatching', 'effect_unknown', 'outcome-recorded', 'delivering', 'delivered', 'delivery_unknown', 'closed'];
 function validate(value: unknown): asserts value is UrlOperationRecord {
     object(value, ['version', 'revision', 'sessionId', 'operationId', 'serverKey', 'tool', 'owner', 'generation', 'argumentsDigest', 'configurationDigest', 'declarationHash',
         'turnKey', 'sdkSessionId', 'sdkRequestId', 'toolCallId', 'checkpoint', 'createdAtMs', 'deadlineMs', 'phase', 'authorizationRequired', 'requirements'],
-    ['dispatchStartedAtMs', 'authorizationEnd', 'closedBy', 'outcome', 'deliveryEvidence']);
+    ['dispatchStartedAtMs', 'effectResolution', 'authorizationEnd', 'closedBy', 'outcome', 'deliveryEvidence']);
     if (value.version !== 1 || !integer(value.revision) || value.revision < 1 || !identifier(value.sessionId) ||
         !hex(value.operationId) || !token(value.serverKey) || !token(value.tool) || !integer(value.generation) || value.generation < 1 ||
         !hex(value.argumentsDigest) || !hex(value.configurationDigest) || !hex(value.declarationHash) ||
@@ -82,19 +84,23 @@ function validate(value: unknown): asserts value is UrlOperationRecord {
     }
     if (new Set(value.requirements.map(item => item.elicitationId)).size !== value.requirements.length) throw new Error();
     if (value.dispatchStartedAtMs !== undefined && (!integer(value.dispatchStartedAtMs) || value.dispatchStartedAtMs < value.createdAtMs || value.dispatchStartedAtMs >= value.deadlineMs)) throw new Error();
+    if (value.effectResolution !== undefined && (value.dispatchStartedAtMs === undefined || !['not_applied', 'completed'].includes(value.effectResolution))) throw new Error();
     if (value.authorizationEnd !== undefined && !['declined', 'cancelled', 'timed_out', 'authorization_unavailable', 'permission_changed', 'unsupported_context'].includes(value.authorizationEnd)) throw new Error();
     if (value.closedBy !== undefined && !['stopped', 'deleted', 'session_closed'].includes(value.closedBy)) throw new Error();
     if ((value.phase === 'closed') !== (value.closedBy !== undefined)) throw new Error();
     if (value.outcome !== undefined) {
         object(value.outcome, ['resultType', 'content', 'digest']);
-        if (!['success', 'failure'].includes(value.outcome.resultType) || typeof value.outcome.content !== 'string' || !value.outcome.content.length ||
-            Buffer.byteLength(value.outcome.content) > 4096 || Buffer.from(value.outcome.content).toString('utf8') !== value.outcome.content || /https?:|\bbearer\s|\bauthorization\s*:|[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]|\p{Cf}/u.test(value.outcome.content) ||
+        if (!['success', 'failure'].includes(value.outcome.resultType) || !isPublicOutcomeText(value.outcome.content) ||
             value.outcome.digest !== createHash('sha256').update(value.outcome.content).digest('hex')) throw new Error();
     }
     if (['outcome-recorded', 'delivering', 'delivered', 'delivery_unknown'].includes(value.phase) && !value.outcome) throw new Error();
     if (['open', 'dispatching'].includes(value.phase) && (value.outcome || value.authorizationEnd)) throw new Error();
-    if (value.outcome?.resultType === 'success' && value.dispatchStartedAtMs === undefined) throw new Error();
+    if (value.outcome?.resultType === 'success' && (value.dispatchStartedAtMs === undefined || value.effectResolution !== 'completed')) throw new Error();
     if (value.phase === 'dispatching' && (value.dispatchStartedAtMs === undefined || value.requirements.some(item => !item.consent || !item.navigated || !item.completed))) throw new Error();
+    if (value.outcome && value.dispatchStartedAtMs !== undefined && !value.effectResolution) throw new Error();
+    if (value.phase === 'effect_unknown' && (value.outcome || value.dispatchStartedAtMs === undefined || value.effectResolution)) throw new Error();
+    if (value.phase === 'dispatching' && value.effectResolution) throw new Error();
+    if (value.phase === 'open' && value.dispatchStartedAtMs !== undefined && value.effectResolution !== 'not_applied') throw new Error();
     if (value.deliveryEvidence !== undefined) {
         object(value.deliveryEvidence, ['toolCallId', 'resultDigest', 'eventId']);
         if (!value.outcome || value.deliveryEvidence.toolCallId !== value.toolCallId || value.deliveryEvidence.resultDigest !== value.outcome.digest || !identifier(value.deliveryEvidence.eventId)) throw new Error();
@@ -142,13 +148,14 @@ export function readOwnerRecord(ctx: Pick<OwnerRecordContext, 'getValue'>, opera
     return raw == null ? null : decodeOwnerRecord(raw);
 }
 export function isUnresolved(record: UrlOperationRecord): boolean {
-    return record.phase === 'closed' ? record.dispatchStartedAtMs !== undefined && !record.outcome : record.phase !== 'delivered';
+    return record.phase === 'closed' ? record.dispatchStartedAtMs !== undefined && !record.effectResolution : record.phase !== 'delivered';
 }
 const immutable: Array<keyof UrlOperationRecord> = ['version', 'sessionId', 'operationId', 'serverKey', 'tool', 'owner', 'argumentsDigest', 'configurationDigest', 'declarationHash',
     'turnKey', 'sdkSessionId', 'sdkRequestId', 'toolCallId', 'checkpoint', 'createdAtMs', 'deadlineMs'];
 const transitions: Record<OperationPhase, OperationPhase[]> = {
-    open: ['open', 'dispatching', 'outcome-recorded', 'closed'],
-    dispatching: ['dispatching', 'open', 'outcome-recorded', 'closed'],
+    open: ['open', 'dispatching', 'effect_unknown', 'outcome-recorded', 'closed'],
+    dispatching: ['dispatching', 'effect_unknown', 'open', 'outcome-recorded', 'closed'],
+    effect_unknown: ['effect_unknown', 'outcome-recorded', 'closed'],
     'outcome-recorded': ['outcome-recorded', 'delivering', 'closed'],
     delivering: ['delivering', 'delivered', 'delivery_unknown', 'closed'],
     delivered: ['delivered'], delivery_unknown: ['delivery_unknown', 'delivered', 'closed'], closed: ['closed'],
@@ -163,6 +170,9 @@ export function persistOwnerRecord(ctx: OwnerRecordContext, input: UrlOperationR
         record.requirements.some(item => item.consent || item.navigated || item.completed))) throw new OwnerRecordError('record_conflict');
     if (prior) {
         if (immutable.some(key => !same(prior[key], record[key])) || !transitions[prior.phase].includes(record.phase) ||
+            (prior.phase === 'dispatching' && record.phase === 'open' && record.generation !== prior.generation + 1) ||
+            (prior.effectResolution === 'completed' && record.effectResolution !== 'completed') ||
+            (prior.effectResolution === 'not_applied' && record.effectResolution !== 'not_applied' && !(prior.phase === 'open' && record.phase === 'dispatching')) ||
             (prior.outcome && !same(prior.outcome, record.outcome)) ||
             (prior.dispatchStartedAtMs !== undefined && prior.dispatchStartedAtMs !== record.dispatchStartedAtMs) ||
             (prior.deliveryEvidence && !same(prior.deliveryEvidence, record.deliveryEvidence)) ||

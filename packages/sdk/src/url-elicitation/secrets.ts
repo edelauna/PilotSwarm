@@ -50,7 +50,7 @@ function aad(identity: SecretIdentity): Buffer {
     return Buffer.from(JSON.stringify(['pilotswarm/url-secret/v1', identity.sessionId, identity.operationId, identity.serverKey,
         identity.generation, identity.elicitationId, identity.expiresAtMs]));
 }
-function canonicalArguments(value: unknown): string {
+function canonicalArguments(value: unknown, omitUnsetProperties = false): string {
     let nodes = 0;
     const seen = new Set<object>();
     function visit(item: unknown, depth: number): unknown {
@@ -60,7 +60,7 @@ function canonicalArguments(value: unknown): string {
         if (!item || typeof item !== 'object' || seen.has(item)) throw new UrlSecretError('secret_identity');
         if (!Array.isArray(item) && ![Object.prototype, null].includes(Object.getPrototypeOf(item))) throw new UrlSecretError('secret_identity');
         seen.add(item);
-        const result = Array.isArray(item) ? item.map(child => visit(child, depth + 1)) : Object.fromEntries(Object.keys(item).sort().map(key => [key, visit((item as Record<string, unknown>)[key], depth + 1)]));
+        const result = Array.isArray(item) ? item.map(child => visit(child, depth + 1)) : Object.fromEntries(Object.keys(item).filter(key => !omitUnsetProperties || (item as Record<string, unknown>)[key] !== undefined).sort().map(key => [key, visit((item as Record<string, unknown>)[key], depth + 1)]));
         seen.delete(item); return result;
     }
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new UrlSecretError('secret_identity');
@@ -86,7 +86,7 @@ export class UrlElicitationKeyring {
         } catch { throw new UrlSecretError('secret_configuration'); }
         Object.freeze(this);
     }
-    private derive(id: string, purpose: 'encryption' | 'arguments'): Buffer {
+    private derive(id: string, purpose: 'encryption' | 'arguments' | 'configuration'): Buffer {
         const root = this.#keys.get(id);
         if (!root) throw new UrlSecretError('secret_unavailable');
         return Buffer.from(hkdfSync('sha256', root, 'pilotswarm/url-elicitation/v1', purpose, 32));
@@ -121,10 +121,17 @@ export class UrlElicitationKeyring {
         if (!/^[a-f0-9]{64}$/.test(expected)) return false;
         return [...this.#keys.keys()].some(id => timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(this.digest(id, binding, args), 'hex')));
     }
-    private digest(keyId: string, binding: ArgumentBinding, args: Record<string, unknown>): string {
+    configurationDigest(binding: ArgumentBinding, config: Record<string, unknown>): string {
+        return this.digest(this.#activeKeyId, binding, config, 'configuration');
+    }
+    matchesConfiguration(expected: string, binding: ArgumentBinding, config: Record<string, unknown>): boolean {
+        if (!/^[a-f0-9]{64}$/.test(expected)) return false;
+        return [...this.#keys.keys()].some(id => timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(this.digest(id, binding, config, 'configuration'), 'hex')));
+    }
+    private digest(keyId: string, binding: ArgumentBinding, args: Record<string, unknown>, purpose: 'arguments' | 'configuration' = 'arguments'): string {
         if (!/^[a-f0-9]{64}$/.test(binding.operationId) || !/^[A-Za-z0-9_.-]{1,128}$/.test(binding.serverKey) || !/^[A-Za-z0-9_.-]{1,128}$/.test(binding.tool)) throw new UrlSecretError('secret_identity');
-        return createHmac('sha256', this.derive(keyId, 'arguments')).update(JSON.stringify([
-            'pilotswarm/arguments/v1', binding.operationId, binding.serverKey, binding.tool, canonicalArguments(args),
+        return createHmac('sha256', this.derive(keyId, purpose)).update(JSON.stringify([
+            `pilotswarm/${purpose}/v1`, binding.operationId, binding.serverKey, binding.tool, canonicalArguments(args, purpose === 'configuration'),
         ])).digest('hex');
     }
     toJSON(): never { throw new Error('secret_keyring_not_serializable'); }

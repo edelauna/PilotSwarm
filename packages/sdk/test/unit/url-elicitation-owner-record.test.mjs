@@ -96,8 +96,16 @@ test('Stop after dispatch cannot free protected-operation capacity until the ext
     const next = operationRecord({ toolCallId: 'next-call' });
     assert.throws(() => persistOwnerRecord(ctx, next, null, first.sessionId), error => error.code === 'operation_capacity');
     const content = 'effect_done';
-    persistOwnerRecord(ctx, { ...stopped, revision: 5, outcome: { resultType: 'success', content, digest: createHash('sha256').update(content).digest('hex') } }, 4, first.sessionId);
+    persistOwnerRecord(ctx, { ...stopped, revision: 5, effectResolution: 'completed', outcome: { resultType: 'success', content, digest: createHash('sha256').update(content).digest('hex') } }, 4, first.sessionId);
     persistOwnerRecord(ctx, next, null, first.sessionId);
     assert.equal(readOwnerRecord(ctx, first.operationId).outcome.content, content);
     assert.equal(readCurrentOwnerRecord(ctx).operationId, next.operationId);
+});
+
+test('owner storage rejects case-insensitive authorization markers and same-generation reopening', () => {
+    const first = operationRecord(), ctx = context(); persistOwnerRecord(ctx, first, null, first.sessionId);
+    const admitted = { ...first, revision: 2, phase: 'dispatching', dispatchStartedAtMs: 2000, requirements: first.requirements.map(item => ({ ...item, consent: true, navigated: true, completed: true })) };
+    persistOwnerRecord(ctx, admitted, 1, first.sessionId);
+    invalid(() => persistOwnerRecord(ctx, { ...admitted, revision: 3, phase: 'open', effectResolution: 'not_applied' }, 2, first.sessionId));
+    for (const content of ['Bearer abc123', 'HTTPS://x.test/?t=1', 'Authorization: x']) invalid(() => encodeOwnerRecord({ ...admitted, phase: 'outcome-recorded', effectResolution: 'completed', outcome: { resultType: 'success', content, digest: createHash('sha256').update(content).digest('hex') } }));
 });

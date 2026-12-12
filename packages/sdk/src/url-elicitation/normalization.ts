@@ -1,3 +1,4 @@
+import { isPublicOutcomeText, WITHHELD_COMPLETED_RESULT } from './outcome-safety.js';
 import { ElicitRequestURLParamsSchema } from '@modelcontextprotocol/sdk/types.js';
 import { ControlledMcpClient, ControlledServerError } from './adapter.js';
 import { CONTROLLED_CORRELATION_META, EphemeralUrlRequired, type ControlledInvocation, type ControlledReply } from './operation-contract.js';
@@ -44,9 +45,7 @@ function id(value: unknown): value is string {
 export function normalizedOutcome(value: unknown, sensitiveValues: readonly string[]): string {
     if (!Array.isArray(sensitiveValues) || !sensitiveValues.every(secret => typeof secret === 'string')) throw new InvalidControlledReply();
     const result = record(value);
-    if (Object.keys(result).length !== 1 || typeof result.text !== 'string' || !result.text.length ||
-        Buffer.byteLength(result.text) > 4096 || Buffer.from(result.text).toString('utf8') !== result.text || /https?:|\bbearer\s|\bauthorization\s*:/i.test(result.text) ||
-        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]|\p{Cf}/u.test(result.text) ||
+    if (Object.keys(result).length !== 1 || !isPublicOutcomeText(result.text) ||
         sensitiveValues.some(secret => secret.length > 0 && (result.text as string).includes(secret))) throw new InvalidControlledReply();
     return result.text;
 }
@@ -56,7 +55,7 @@ export function normalizeControlledReply(
     method: 'prepare' | 'status' | 'dispatch' | 'resolve', reply: ControlledReply, expected: ControlledInvocation,
     requiredIds: readonly string[], sensitiveValues: readonly string[],
 ): NormalizedControlledReply {
-    if (!Array.isArray(sensitiveValues) || !Array.isArray(requiredIds)) throw new InvalidControlledReply();
+    if (!Array.isArray(sensitiveValues) || !sensitiveValues.every(secret => typeof secret === 'string') || !Array.isArray(requiredIds)) throw new InvalidControlledReply();
     if (reply.kind === 'url_required') {
         if (!(reply instanceof EphemeralUrlRequired)) throw new InvalidControlledReply();
         return reply.normalizeWith(raw => {
@@ -74,7 +73,14 @@ export function normalizeControlledReply(
         });
     }
     const value = identity(reply.value, expected);
-    if (value.state === 'completed') return { kind: 'completed', result: normalizedOutcome(value.result, sensitiveValues) };
+    if (value.state === 'completed') {
+        // Correlated server completion is a known effect even when its text cannot be exposed.
+        try { return { kind: 'completed', result: normalizedOutcome(value.result, sensitiveValues) }; }
+        catch (error) {
+            if (!(error instanceof InvalidControlledReply)) throw error;
+            return { kind: 'completed', result: WITHHELD_COMPLETED_RESULT };
+        }
+    }
     if (method === 'resolve' && value.state === 'not_applied') return { kind: 'not_applied' };
     if (method === 'prepare' && value.state === 'ready') return { kind: 'ready' };
     if (method === 'status' && ['pending', 'authorized'].includes(String(value.state))) {
