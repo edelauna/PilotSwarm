@@ -11,9 +11,12 @@ function dnsHost(value: string): boolean {
 }
 class ValidatedUrl {
     readonly #href: string;
-    constructor(readonly hostname: string, readonly serverKey: string, href: string) { this.#href = href; Object.freeze(this); }
+    readonly #original: string;
+    constructor(readonly hostname: string, readonly serverKey: string, href: string, original: string) { this.#href = href; this.#original = original; Object.freeze(this); }
     /** Trusted encryption/authorized POST boundary only. Never put this value in a durable owner record. */
     withValue<T>(use: (href: string) => T): T { return use(this.#href); }
+    /** Fingerprint discarded raw segments too, without exposing them through serialization. */
+    withOriginalValue<T>(use: (href: string) => T): T { return use(this.#original); }
     toJSON(): never { throw new Error('authorization_material_not_serializable'); }
 }
 export type ValidatedAuthorizationUrl = ValidatedUrl;
@@ -45,7 +48,7 @@ export class AuthorizationUrlPolicy {
             if (parsed.protocol !== 'https:' || parsed.username || parsed.password || isIP(parsed.hostname) ||
                 parsed.hostname !== hostPort[1].toLowerCase() || !this.#hosts.has(parsed.hostname)) throw new Error();
             // Compare and display the same ASCII canonical hostname; retain only this parsed href.
-            return new ValidatedUrl(parsed.hostname, this.serverKey, parsed.href);
+            return new ValidatedUrl(parsed.hostname, this.serverKey, parsed.href, raw);
         } catch { throw new AuthorizationUrlPolicyError('unsafe_authorization_url'); }
     }
 }
