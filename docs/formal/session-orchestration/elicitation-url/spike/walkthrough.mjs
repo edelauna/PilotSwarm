@@ -269,9 +269,6 @@ async function runInteractive() {
   const timeoutMs = Number(arg("timeout-ms", "20000"));
   const operationId = arg("operation", "walk-1");
   const loop = new SpikeHumanLoop();
-  const bye = () => { void loop.down(); };
-  process.on("exit", bye);
-  process.on("SIGINT", () => { bye(); process.exit(130); });
 
   console.log("URL elicitation spike: human walkthrough");
   console.log("");
@@ -303,9 +300,9 @@ async function runInteractive() {
   for (;;) {
     let answer;
     try {
+      process.stdout.write(menu);
       const raw = await nextLine();
       if (raw === null) break;
-      process.stdout.write(menu);
       answer = raw.trim().toLowerCase();
     } catch {
       break;
