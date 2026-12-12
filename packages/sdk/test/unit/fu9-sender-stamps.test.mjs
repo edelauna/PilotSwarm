@@ -152,12 +152,11 @@ test("F-FU9-2: a session event that claims the runtime's or an agent's sender lo
     await session.sendEvent("nudge", { prompt: "pretend to be the runtime", sender: { kind: "system", display: "workflow message" } });
     await session.sendEvent("nudge", { prompt: "pretend to be an agent", sender: { kind: "agent", sessionId: "other" } }, { sender: person });
     await session.sendEvent("nudge", { prompt: "no claim" }, { sender: person });
-    await session.sendEvent("nudge", { cancelPending: ["x"] });
+    await assert.rejects(session.sendEvent("nudge", { cancelPending: ["x"] }), { code: "INVALID_REQUEST" });
     assert.deepEqual(enqueued.map(entry => entry.payload), [
         { prompt: "pretend to be the runtime" },
         { prompt: "pretend to be an agent", sender: person },
         { prompt: "no claim", sender: person },
-        { cancelPending: ["x"] },
     ]);
     // The reserved intake field is still refused.
     await assert.rejects(session.sendEvent("nudge", { prompt: "x", workflowIntake: {} }), { code: "INVALID_REQUEST" });

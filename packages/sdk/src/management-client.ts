@@ -5566,7 +5566,8 @@ export class PilotSwarmManagementClient {
         await this._duroxideClient.enqueueEvent(
             orchId,
             "messages",
-            JSON.stringify({ type: "cmd", ...command }),
+            JSON.stringify({ type: "cmd", cmd: command.cmd, id: command.id,
+                ...(command.args !== undefined ? { args: command.args } : {}) }),
         );
     }
 
