@@ -30,4 +30,19 @@ export const CONTROLLED_METHODS = Object.freeze({
     prepare: 'pilotswarm_prepare', status: 'pilotswarm_authorization_status', dispatch: 'pilotswarm_dispatch',
 });
 /** Ephemeral adapter-only value. Encrypt challenges before activity return/history/publication. */
-export type ControlledReply = { kind: 'result'; value: unknown } | { kind: 'url_required'; data: unknown };
+export class EphemeralUrlRequired {
+    readonly kind = 'url_required' as const;
+    readonly #data: unknown;
+    constructor(data: unknown) { this.#data = structuredClone(data); Object.freeze(this); }
+    normalizeWith<T>(normalize: (data: unknown) => T): T { return normalize(structuredClone(this.#data)); }
+    toJSON(): never { throw new Error('authorization_material_not_serializable'); }
+}
+export class EphemeralControlledResult {
+    readonly kind = 'result' as const;
+    readonly #value: unknown;
+    constructor(value: unknown) { this.#value = structuredClone(value); Object.freeze(this); }
+    /** Only the typed normalizer should consume the raw server result. */
+    get value(): unknown { return structuredClone(this.#value); }
+    toJSON(): never { throw new Error('unvalidated_server_result_not_serializable'); }
+}
+export type ControlledReply = EphemeralControlledResult | EphemeralUrlRequired;

@@ -1,4 +1,4 @@
-import { CONTROLLED_CORRELATION_META, CONTROLLED_METHODS, type ControlledInvocation, type CommittedDispatch, type ControlledReply } from './operation-contract.js';
+import { CONTROLLED_CORRELATION_META, CONTROLLED_METHODS, EphemeralControlledResult, EphemeralUrlRequired, type ControlledInvocation, type CommittedDispatch, type ControlledReply } from './operation-contract.js';
 import { createHash } from 'node:crypto';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -173,7 +173,7 @@ export class ControlledMcpClient {
             this.assertReplyIdentity(value, invocation);
             const states = method === 'prepare' ? ['ready', 'completed'] : method === 'status' ? ['pending', 'authorized', 'completed'] : ['completed'];
             if (typeof value.state !== 'string' || !states.includes(value.state)) throw new ControlledServerError('request');
-            return { kind: 'result', value };
+            return new EphemeralControlledResult(value);
         } catch (error) {
             if (error instanceof McpError && error.code === -32042) {
                 // SDK 1.29.0 keeps elicitation items but discards other top-level -32042 data.
@@ -182,10 +182,10 @@ export class ControlledMcpClient {
                     const items = (error.data as { elicitations?: unknown } | undefined)?.elicitations;
                     if (!Array.isArray(items) || items.length < 1 || items.length > 2) throw new Error();
                     for (const item of items) this.assertReplyIdentity(item?._meta?.[CONTROLLED_CORRELATION_META], invocation);
-                    return { kind: 'url_required', data: {
+                    return new EphemeralUrlRequired({
                         serverKey: invocation.serverKey, operationId: invocation.operationId,
                         generation: invocation.generation, elicitations: items,
-                    } };
+                    });
                 } catch { await this.close(); throw new ControlledServerError('request'); }
             }
             await this.close();
