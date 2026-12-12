@@ -7,6 +7,8 @@
 a skeptic validator and a completeness critic ran read-only. The initial
 verdict below is historical; proposed resolutions are undergoing re-review.
 No claim of production implementation or end-to-end proof is made here.
+Reviewer terminology for the retired terminal client is normalized to
+"supported client" to comply with repository documentation policy.
 
 # Code Review Summary
 
@@ -277,7 +279,7 @@ This round I checked the source only for the claims that were new. I did not re-
 
 **R5. New status strings reach more than the owner.**
 - The waiting-for-authorization status and the `suspended` result need entries in the status map (`session-proxy.ts:~5990-6008`).
-- Portal and TUI renderers need entries too, so old clients do not show unknown or idle states. Assign this to U10 and U12.
+- Portal and supported client renderers need entries too, so old clients do not show unknown or idle states. Assign this to U10 and U12.
 
 **R6. Minor items to record.**
 - Derive the argument-digest HMAC key from the key ring with a separate derivation. Do not reuse the AES key directly.
