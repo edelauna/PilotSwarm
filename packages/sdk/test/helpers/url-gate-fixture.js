@@ -7,7 +7,7 @@ import { startControlledFixture } from './controlled-mcp-fixture.mjs';
 import { operationRecord } from './url-operation-record.mjs';
 import { UrlElicitationKeyring } from '../../dist/url-elicitation/secrets.js';
 import { AuthorizationUrlPolicy } from '../../dist/url-elicitation/url-policy.js';
-import { normalizeControlledReply, queryTrustedStatus } from '../../dist/url-elicitation/normalization.js';
+import { FilteredControlledOperation, controlledServerIdentityDigest } from '../../dist/url-elicitation/controlled-operation.js';
 import { decodeOwnerRecord, encodeOwnerRecord, ownerRecordKey, persistOwnerRecord } from '../../dist/url-elicitation/owner-record.js';
 import { bindingFor } from '../../dist/url-elicitation/reducer.js';
 import { checkLiveDispatch, waitForAuthorizationGate } from '../../dist/url-elicitation/durable-gate.js';
@@ -21,13 +21,17 @@ export async function urlGateFixture(label) {
     const provider = await PostgresProvider.connectWithSchema(env.store, env.duroxideSchema), client = new Client(provider);
     const keys = new UrlElicitationKeyring('fixture', { fixture: Buffer.alloc(32, 13).toString('base64') });
     const policy = new AuthorizationUrlPolicy('fixture', ['auth.example.test']);
-    const live = { arguments: { value: 'PRIVATE_ARG_CANARY' }, configuration: { endpoint: 'https://fixture.example.test/mcp', headers: { Authorization: 'Bearer fixture-only' } },
+    const live = { arguments: { value: 'PRIVATE_ARG_CANARY' }, configuration: { serverKey: 'fixture', endpoint: 'https://fixture.example.test/mcp', headers: { Authorization: 'Bearer fixture-only' }, tools: ['protected_write'] },
         declarationHash: '', grantsAllowed: true, owner: { provider: 'test', subject: 'owner' }, pending: null };
     const h = { env, catalog, fixture, client, keys, live, record: null, instanceId: `url-gate-${env.runId}`, statusDelay: 0, checkDelay: 0, staleChecks: 0,
         statusCalls: 0, checkCalls: 0, effectCalls: 0, abortCalls: 0, abortFailures: 0, skipEffect: false, lastStatusReadAt: 0 };
     const originalArguments = structuredClone(live.arguments);
     const invocation = record => ({ operationId: record.operationId, serverKey: record.serverKey, generation: record.generation, tool: record.tool,
         argumentsDigest: record.argumentsDigest, configurationDigest: record.configurationDigest, arguments: originalArguments });
+    const operation = record => new FilteredControlledOperation({ binding: { sessionId: record.sessionId, operationId: record.operationId, serverKey: record.serverKey },
+        invocation: invocation(record), serverIdentityDigest: record.serverIdentityDigest, requiredIds: record.requirements.map(item => item.elicitationId), keys, redactions: catalog.urlResultRedactions, urlPolicy: policy,
+        currentServer: () => ({ serverKey: 'fixture', endpoint: 'https://fixture.example.test/mcp', headers: { Authorization: 'Bearer fixture-only' }, tools: ['protected_write'] }),
+        transportFactory: h.fixture.transportFactory });
     async function currentDeclaration() {
         const adapter = h.fixture.createClient();
         try { return await adapter.discover(); } finally { await adapter.close(); }
@@ -36,7 +40,7 @@ export async function urlGateFixture(label) {
         const rt = new Runtime(provider, { dispatcherPollIntervalMs: 10, logLevel: 'error', orchestratorLockTimeoutMs: 1000, workerLockTimeoutMs: 10_000 });
         rt.registerActivity('url-test-status', async (_ctx, record) => {
             h.statusCalls++;
-            const status = await queryTrustedStatus(h.fixture.createClient(), invocation(record), record.requirements.map(item => item.elicitationId), ['URL_SECRET', 'fixture-only']);
+            let status; try { status = await operation(record).status(); } catch { status = { kind: 'unavailable', reason: 'status_failure' }; }
             h.lastStatusReadAt = Date.now();
             if (h.statusDelay) await sleep(h.statusDelay);
             return status;
@@ -65,15 +69,14 @@ export async function urlGateFixture(label) {
                 const declaration = await adapter.discover();
                 const fresh = checkLiveDispatch(record, { ...live, declarationHash: declaration.schemaHash }, keys);
                 if (!fresh.grantsAllowed || !fresh.configurationMatches || !fresh.argumentsMatch || !fresh.declarationMatches || !fresh.invocationMatches || !fresh.ownerMatches) return { ...input.binding, kind: 'unknown' };
-                const prepared = await adapter.prepare(invocation(record));
-                if (prepared.kind === 'url_required') {
-                    const original = normalizeControlledReply('prepare', prepared, invocation(record), record.requirements.map(item => item.elicitationId), ['URL_SECRET', 'fixture-only']);
+                const protectedOperation = operation(record);
+                const prepared = await protectedOperation.prepare();
+                if (prepared.kind === 'challenge') {
+                    const original = prepared;
                     if (original.kind !== 'challenge' || original.challenge.elicitationIds.length !== record.requirements.length ||
                         !original.challenge.elicitationIds.every(id => record.requirements.some(item => item.elicitationId === id))) return { ...input.binding, kind: 'unknown' };
-                } else if (prepared.value.state === 'ready' && record.authorizationRequired) return { ...input.binding, kind: 'unknown' };
-                const raw = prepared.kind === 'result' && prepared.value.state === 'completed' ? prepared : await adapter.dispatch(invocation(record), { ...record });
-                if (raw.kind === 'url_required') return { ...input.binding, kind: 'unknown' };
-                const normalized = normalizeControlledReply('dispatch', raw, invocation(record), record.requirements.map(item => item.elicitationId), ['URL_SECRET', 'fixture-only', 'PRIVATE_ARG_CANARY']);
+                } else if (prepared.kind === 'ready' && record.authorizationRequired) return { ...input.binding, kind: 'unknown' };
+                const normalized = prepared.kind === 'completed' ? prepared : await protectedOperation.dispatch({ ...record });
                 return normalized.kind === 'completed' ? { ...input.binding, kind: 'completed', content: normalized.result } : { ...input.binding, kind: 'unknown' };
             } catch { return { ...input.binding, kind: 'unknown' }; }
             finally { await adapter.close(); }
@@ -81,8 +84,7 @@ export async function urlGateFixture(label) {
         rt.registerActivity('url-test-reconcile', async (_ctx, record) => {
             const adapter = h.fixture.createClient();
             try {
-                const raw = await adapter.resolveGeneration(invocation(record));
-                const result = normalizeControlledReply('resolve', raw, invocation(record), record.requirements.map(item => item.elicitationId), ['URL_SECRET', 'fixture-only', 'PRIVATE_ARG_CANARY']);
+                const result = await operation(record).resolve();
                 if (result.kind === 'completed') return { ...bindingFor(record), kind: 'completed', content: result.result };
                 if (result.kind === 'not_applied') return { ...bindingFor(record), kind: 'not_applied', content: 'Operation not executed.' };
                 return { ...bindingFor(record), kind: 'unknown' };
@@ -131,11 +133,11 @@ export async function urlGateFixture(label) {
         const first = operationRecord({ createdAtMs, deadlineMs: createdAtMs + ttlMs });
         const bound = { operationId: first.operationId, serverKey: first.serverKey, tool: first.tool };
         const discovery = await currentDeclaration();
-        const record = { ...first, argumentsDigest: keys.argumentsDigest(bound, live.arguments), configurationDigest: keys.configurationDigest(bound, live.configuration), declarationHash: discovery.schemaHash };
+        const record = { ...first, argumentsDigest: keys.argumentsDigest(bound, live.arguments), configurationDigest: keys.configurationDigest(bound, live.configuration), declarationHash: discovery.schemaHash, serverIdentityDigest: controlledServerIdentityDigest(keys, bound, live.configuration) };
         live.declarationHash = record.declarationHash;
         live.pending = { sdkSessionId: record.sdkSessionId, sdkRequestId: record.sdkRequestId, toolCallId: record.toolCallId, tool: record.tool, publishedCheckpoint: true };
-        const prepared = await h.fixture.client.prepare(invocation(record));
-        const normalized = normalizeControlledReply('prepare', prepared, invocation(record), [], ['URL_SECRET', 'fixture-only']);
+        await catalog.createSession(record.sessionId, { owner: record.owner });
+        const normalized = await operation(record).prepare(true);
         if (normalized.kind !== 'challenge') throw new Error('fixture_challenge_missing');
         const secretBase = { sessionId: record.sessionId, operationId: record.operationId, serverKey: record.serverKey, generation: record.generation, expiresAtMs: record.deadlineMs };
         const refs = await catalog.urlElicitationSecrets.persistChallenge(secretBase, normalized.challenge, policy, keys, null);

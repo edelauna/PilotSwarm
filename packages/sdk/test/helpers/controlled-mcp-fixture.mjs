@@ -12,12 +12,12 @@ export async function startControlledFixture(database) {
         child.once('exit', () => { clearTimeout(timer); reject(new Error('fixture_early_exit')); });
     });
     const clients = new Set();
-    const createClient = () => { const instance = new ControlledMcpClient({ serverKey: 'fixture', endpoint: 'https://fixture.example.test/mcp', headers: { Authorization: 'Bearer fixture-only' }, tools: ['protected_write'] },
-        (_url, headers, fetch) => new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${ready}/mcp`), { fetch, requestInit: { headers } })); clients.add(instance); return instance; };
+    const transportFactory = (url, headers, fetch) => { const target = new URL(`http://127.0.0.1:${ready}/mcp`); target.search = url.search; return new StreamableHTTPClientTransport(target, { fetch, requestInit: { headers } }); };
+    const createClient = () => { const instance = new ControlledMcpClient({ serverKey: 'fixture', endpoint: 'https://fixture.example.test/mcp', headers: { Authorization: 'Bearer fixture-only' }, tools: ['protected_write'] }, transportFactory); clients.add(instance); return instance; };
     const client = createClient();
     child.once('exit', () => { for (const instance of clients) void instance.close(); });
     let sequence = 0;
-    return { client, createClient, child, command(command, value) {
+    return { client, createClient, child, transportFactory, transportUrl: `http://127.0.0.1:${ready}/mcp`, command(command, value) {
         const id = ++sequence;
         return new Promise((resolve, reject) => {
             const listener = message => { if (message.id === id) { clearTimeout(timer); child.off('message', listener); resolve(message); } };

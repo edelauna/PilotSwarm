@@ -10,7 +10,7 @@ export function recordDispatchOutcome(record: UrlOperationRecord, outcome: Dispa
     if (record.effectResolution) {
         if (outcome.kind === 'unknown') return record;
         const resolution = outcome.kind === 'completed' ? 'completed' : 'not_applied';
-        if (record.effectResolution !== resolution || (record.outcome && record.outcome.content !== outcome.content)) throw new Error('conflicting_dispatch_outcome');
+        if (record.effectResolution !== resolution) throw new Error('conflicting_dispatch_outcome');
         if (record.outcome) return record;
     }
     if (!['dispatching', 'effect_unknown', 'closed'].includes(record.phase) || record.dispatchStartedAtMs === undefined) throw new Error('invalid_dispatch_outcome_state');

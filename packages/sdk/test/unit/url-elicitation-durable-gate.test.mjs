@@ -46,7 +46,8 @@ test('ambiguous dispatch persists unknown instead of manufacturing a failure or 
     assert.equal(closed.phase, 'closed'); assert.equal(isUnresolved(closed), true);
     const known = recordDispatchOutcome(closed, { ...bindingFor(closed), kind: 'completed', content: 'effect_done' });
     assert.equal(known.phase, 'closed'); assert.equal(known.outcome.content, 'effect_done'); assert.equal(isUnresolved(known), false);
-    assert.throws(() => recordDispatchOutcome(known, { ...bindingFor(known), kind: 'completed', content: 'different' }), /conflicting_dispatch_outcome/);
+    assert.equal(recordDispatchOutcome(known, { ...bindingFor(known), kind: 'completed', content: 'different filtered text' }), known);
+    assert.throws(() => recordDispatchOutcome(known, { ...bindingFor(known), kind: 'not_applied', content: 'Operation not executed.' }), /conflicting_dispatch_outcome/);
 });
 test('late outcomes for another generation are inert and confirmed no-effect refusal produces a bounded failure', () => {
     const record = ready(), admitted = admitDispatch(record, checkLiveDispatch(record, live(record), keys, 2000), 2000);

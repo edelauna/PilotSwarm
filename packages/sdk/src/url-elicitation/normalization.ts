@@ -1,6 +1,6 @@
+import { ResultRedactionFilter } from './result-redaction.js';
 import { isPublicOutcomeText, WITHHELD_COMPLETED_RESULT } from './outcome-safety.js';
 import { ElicitRequestURLParamsSchema } from '@modelcontextprotocol/sdk/types.js';
-import { ControlledMcpClient, ControlledServerError } from './adapter.js';
 import { CONTROLLED_CORRELATION_META, EphemeralUrlRequired, type ControlledInvocation, type ControlledReply } from './operation-contract.js';
 
 export class InvalidControlledReply extends Error {
@@ -42,20 +42,20 @@ function id(value: unknown): value is string {
     return typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(value);
 }
 /** Initial controlled result contract is one bounded plain string, never raw errors or authorization material. */
-export function normalizedOutcome(value: unknown, sensitiveValues: readonly string[]): string {
-    if (!Array.isArray(sensitiveValues) || !sensitiveValues.every(secret => typeof secret === 'string')) throw new InvalidControlledReply();
+export async function normalizedOutcome(value: unknown, filter: ResultRedactionFilter): Promise<string> {
+    if (!(filter instanceof ResultRedactionFilter)) throw new InvalidControlledReply();
     const result = record(value);
     if (Object.keys(result).length !== 1 || !isPublicOutcomeText(result.text) ||
-        sensitiveValues.some(secret => secret.length > 0 && (result.text as string).includes(secret))) throw new InvalidControlledReply();
+        await filter.sanitize(result.text) !== result.text) throw new InvalidControlledReply();
     return result.text;
 }
 
 /** Validate ephemeral adapter values before any encryption, owner record or activity return. */
-export function normalizeControlledReply(
+export async function normalizeControlledReply(
     method: 'prepare' | 'status' | 'dispatch' | 'resolve', reply: ControlledReply, expected: ControlledInvocation,
-    requiredIds: readonly string[], sensitiveValues: readonly string[],
-): NormalizedControlledReply {
-    if (!Array.isArray(sensitiveValues) || !sensitiveValues.every(secret => typeof secret === 'string') || !Array.isArray(requiredIds)) throw new InvalidControlledReply();
+    requiredIds: readonly string[], filter: ResultRedactionFilter,
+): Promise<NormalizedControlledReply> {
+    if (!(filter instanceof ResultRedactionFilter) || !filter.matchesOperation(expected) || !Array.isArray(requiredIds)) throw new InvalidControlledReply();
     if (reply.kind === 'url_required') {
         if (!(reply instanceof EphemeralUrlRequired)) throw new InvalidControlledReply();
         return reply.normalizeWith(raw => {
@@ -75,7 +75,7 @@ export function normalizeControlledReply(
     const value = identity(reply.value, expected);
     if (value.state === 'completed') {
         // Correlated server completion is a known effect even when its text cannot be exposed.
-        try { return { kind: 'completed', result: normalizedOutcome(value.result, sensitiveValues) }; }
+        try { return { kind: 'completed', result: await normalizedOutcome(value.result, filter) }; }
         catch (error) {
             if (!(error instanceof InvalidControlledReply)) throw error;
             return { kind: 'completed', result: WITHHELD_COMPLETED_RESULT };
@@ -92,17 +92,4 @@ export function normalizeControlledReply(
         return { kind: 'status', completedIds: [...value.completed] as string[] };
     }
     throw new InvalidControlledReply();
-}
-
-/** Owns this short-lived client. An unavailable read yields no completion and cannot move a deadline. */
-export async function queryTrustedStatus(
-    client: ControlledMcpClient, expected: ControlledInvocation, requiredIds: readonly string[], sensitiveValues: readonly string[],
-): Promise<NormalizedControlledReply | { kind: 'unavailable'; reason: string }> {
-    try {
-        const reply = await client.authorizationStatus(expected);
-        return normalizeControlledReply('status', reply, expected, requiredIds, sensitiveValues);
-    } catch (error) {
-        if (error instanceof InvalidControlledReply) throw error;
-        return { kind: 'unavailable', reason: error instanceof ControlledServerError ? error.code : 'status_failure' };
-    } finally { await client.close(); }
 }

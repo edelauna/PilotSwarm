@@ -1,3 +1,4 @@
+import { WITHHELD_COMPLETED_RESULT } from '../../src/url-elicitation/outcome-safety.ts';
 import { describe, expect, it } from 'vitest';
 import { urlGateFixture } from '../helpers/url-gate-fixture.js';
 import { serializePublicSessionEvent } from '../../src/session-event-admission.ts';
@@ -128,7 +129,7 @@ describe('durable authorization gate over PostgreSQL and real controlled MCP', (
             await h.restartServer(); await h.restart();
             await h.client.raiseEvent(h.instanceId, 'reconcile', 'now');
             const final = await h.done();
-            expect(final.effectResolution).toBe('completed'); expect(final.outcome.content).toBe('effect_done');
+            expect(final.effectResolution).toBe('completed'); expect(final.outcome.content).toBe(WITHHELD_COMPLETED_RESULT);
             expect(h.effectCalls).toBe(1); expect((await h.fixture.command('inspect')).effects).toBe(1);
         } finally { await h.close(); }
     }, 30_000);
