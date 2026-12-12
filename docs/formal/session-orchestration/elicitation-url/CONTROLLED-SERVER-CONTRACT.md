@@ -1,0 +1,31 @@
+# Controlled server contract, version 1
+
+This is a custom server capability contract carried over MCP **2025-11-25**, not a standard MCP authorization-status API. SDK and app pin MCP SDK **1.29.0**. Unsupported servers are rejected before discovery or effects. The reference SQLite server is a disposable test fixture; it does not qualify any deployed server.
+
+The server advertises `experimental["io.pilotswarm/url-elicitation"]` with `version:1`, `noEffectPrepare:true`, `authenticatedStatus:true`, `operationScopedDedup:true` and `resultReplay:true`. Authentication uses trusted configured transport headers, never model arguments. Tool discovery produces a bounded per-session declaration snapshot; downstream methods are not model-selected routes.
+
+The adapter sends `pilotswarm_prepare`, `pilotswarm_authorization_status` and `pilotswarm_dispatch`. Each request carries `operationId`, `serverKey`, `generation`, `tool`, `argumentsDigest`, `configurationDigest`, `arguments` and `idempotencyKey`. The last field always equals `operationId`. The operation ID hashes the session, committed turn key and original tool-call ID; generations, worker retries and external request IDs never create a new logical operation. The server binds that key immutably to server/tool/digests/canonical arguments and rejects conflicting reuse.
+
+Prepare and status never apply the protected effect, including when an authorization grant is already valid or becomes valid during recovery. Prepare returns `ready` or a known `completed` result; status returns `pending`, `authorized` or `completed`. Successful replies carry the exact request's `serverKey`, `operationId` and `generation`. Dispatch returns `completed`, or a URL-required error if authorization was revoked. An unknown state or mismatched identity fails closed.
+
+URL-required errors use MCP `-32042`, with one or two distinct URL elicitation parameter objects in `data.elicitations`. Each item includes `mode:"url"`, a bounded plain message, `elicitationId`, `url`, and:
+
+```json
+{
+  "_meta": {
+    "io.pilotswarm/url-operation": {
+      "serverKey": "configured-server-key",
+      "operationId": "the-stable-operation-id",
+      "generation": 1
+    }
+  }
+}
+```
+
+MCP URL parameters permit namespaced metadata. Pinned SDK 1.29.0 reconstructs `UrlElicitationRequiredError` from the elicitation array and **discards other top-level error data**. Every item's metadata must match before the adapter reconstructs local correlation. Missing metadata, malformed errors or any mismatched item fail closed. The challenge remains ephemeral until validated and encrypted; raw errors and URLs must never become activity outputs or model results.
+
+Only the durable owner admits `open -> dispatching`, after fresh grant/configuration and keyed argument checks. The dispatch activity must re-read that durable record, compare the pinned declaration hash, and construct its internal admission; no public request or activity-input admission is trusted. Dispatch requires matching server, operation, generation, tool and digests. A plain `dispatching` object is a correlation fence, not an authentication mechanism.
+
+The server atomically commits the effect and its replayable result under the operation key. Retries across process crashes or later generations return that result and never repeat the effect. This guarantee is server-backed; adapter memory cannot provide it. A transport failure after dispatch is ambiguous and requires reconciliation under the same key. The client never automatically retries any controlled call. Local concurrent-call refusal is `busy`, distinct from ambiguous `request` failure.
+
+Discovery/prepare/status use at most ten seconds per request; dispatch uses sixty seconds. Response streams are bounded before parsing at 256 KiB, with controlled result text further limited to 16 KiB. GET streams have a separate sixty-second budget. Every connection is short-lived per activity and explicitly terminated. Dead or failed connections are single-use; recovery creates a fresh client with the same operation key. Final gate expiry always uses a fresh owner clock after status; transport budgets never extend the authorization deadline.
