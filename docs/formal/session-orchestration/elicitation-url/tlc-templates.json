@@ -1,0 +1,16 @@
+{
+  "UrlElicitation": {
+    "indent": 2,
+    "constants": [
+      "ClockMax",
+      "Timeout",
+      "Required",
+      "Servers",
+      "Server",
+      "Dedup",
+      "Fault"
+    ],
+    "lists": "block",
+    "deadlockFirst": false
+  }
+}

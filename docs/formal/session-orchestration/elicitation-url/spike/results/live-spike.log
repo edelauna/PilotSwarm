@@ -1,0 +1,15 @@
++   353ms up {"store":"/home/dev/src/PilotSwarm/.tmp/ue-walk-xtVvgU/walk.db","wrapper":"http://127.0.0.1:40189/mcp","timeoutMs":60000,"auto":true,"nudge":false}
++   393ms turn1.send Do this task in order. Step 1: call run_protected_operation from the spike-wrapper MCP server. Step 2: write one sentence about what happened. Step 3: say DONE. Keep your answers short.
++  3243ms model.says 
++  3243ms model.tool_start spike-wrapper-run_protected_operation
++  3946ms tool.call#1 -> CONSENT_REQUIRED. The user must visit https://auth.example.test/consent?op=live-1 and give consent. The request is waiting (Status: pending). Retry this tool after the user confirms consent.
++  5811ms model.says The protected operation call returned CONSENT_REQUIRED — it's pending until you visit https://auth.example.test/consent?op=live-1 and give consent, after which I can retry.
+
+DONE
++  5813ms turn1.done The protected operation call returned CONSENT_REQUIRED — it's pending until you visit https://auth.example.test/consent?op=live-1 and give consent, after which I can retry.
+
+DONE
++  5813ms waiting turn 1 ended with consent pending; press a then m
++  7961ms human.accept {"elicitationId":"el-live-1","delivered":true}
++ 11970ms human.mock-auth {"kind":"completed","operationId":"live-1","completedAtMs":1797041365174}
++ 12836ms summary {"toolCalls":1,"final":{"phase":"waiting","runtime":"Completed","effects":1}}

@@ -1,0 +1,153 @@
+{
+  "startedAtUtc": "2026-12-12T02:20:46.334Z",
+  "component": "walkthrough",
+  "scenarios": {
+    "H1": {
+      "instanceId": "ue-walk-op-H1",
+      "kill": {
+        "pid": 51743,
+        "signal": "SIGKILL"
+      },
+      "authAt": {
+        "kind": "completed",
+        "operationId": "op-H1",
+        "completedAtMs": 1797042048516
+      },
+      "late": {
+        "kind": "completed",
+        "operationId": "op-H1",
+        "completedAtMs": 1797042048516
+      },
+      "out": {
+        "status": "completed",
+        "operationId": "op-H1",
+        "gen": 1,
+        "deadline": 1797042066855,
+        "required": [
+          "el-op-H1"
+        ],
+        "consents": [
+          "el-op-H1"
+        ],
+        "navigated": [
+          "el-op-H1"
+        ],
+        "settled": [
+          "el-op-H1"
+        ],
+        "rejected": [],
+        "effectApplied": true,
+        "duplicate": false,
+        "effectCount": 1,
+        "claims": {}
+      },
+      "serverEffects": 1,
+      "workerPids": [
+        51718,
+        51743,
+        51866
+      ],
+      "atUtc": "2026-12-12T02:20:49.417Z",
+      "elapsedMs": 3083
+    },
+    "H2": {
+      "instanceId": "ue-walk-op-H2",
+      "out": {
+        "status": "cancelled",
+        "operationId": "op-H2",
+        "gen": 1,
+        "deadline": 1797042069571,
+        "required": [
+          "el-op-H2"
+        ],
+        "consents": [
+          "el-op-H2"
+        ],
+        "navigated": [
+          "el-op-H2"
+        ],
+        "settled": [],
+        "rejected": [],
+        "effectApplied": false,
+        "claims": {}
+      },
+      "serverEffects": 0,
+      "atUtc": "2026-12-12T02:20:50.776Z",
+      "elapsedMs": 4442
+    },
+    "H3": {
+      "instanceId": "ue-walk-op-H3",
+      "out": {
+        "status": "timedOut",
+        "operationId": "op-H3",
+        "gen": 1,
+        "deadline": 1797042052403,
+        "required": [
+          "el-op-H3"
+        ],
+        "consents": [
+          "el-op-H3"
+        ],
+        "navigated": [
+          "el-op-H3"
+        ],
+        "settled": [],
+        "rejected": [
+          {
+            "reason": "not-genuine",
+            "serverKey": "other-server",
+            "gen": 1,
+            "elicitationId": "el-op-H3"
+          },
+          {
+            "reason": "consent-fence",
+            "serverKey": null,
+            "gen": 0,
+            "elicitationId": "el-op-H3"
+          }
+        ],
+        "effectApplied": false,
+        "claims": {}
+      },
+      "serverEffects": 0,
+      "atUtc": "2026-12-12T02:20:52.976Z",
+      "elapsedMs": 6642
+    },
+    "H4": {
+      "instanceId": "ue-walk-op-H4",
+      "out": {
+        "status": "cancelled",
+        "operationId": "op-H4",
+        "gen": 1,
+        "deadline": 1797042073045,
+        "required": [
+          "el-op-H4"
+        ],
+        "consents": [
+          "el-op-H4"
+        ],
+        "navigated": [
+          "el-op-H4"
+        ],
+        "settled": [],
+        "rejected": [],
+        "effectApplied": false,
+        "claims": {}
+      },
+      "serverEffects": 0,
+      "authAt": {
+        "kind": "completed",
+        "operationId": "op-H4",
+        "completedAtMs": 1797042053741
+      },
+      "atUtc": "2026-12-12T02:20:54.150Z",
+      "elapsedMs": 7816
+    }
+  },
+  "finishedAtUtc": "2026-12-12T02:20:54.150Z",
+  "totalElapsedMs": 7816,
+  "cleanup": {
+    "ownChildrenKilled": true,
+    "nameBasedScan": false
+  }
+}

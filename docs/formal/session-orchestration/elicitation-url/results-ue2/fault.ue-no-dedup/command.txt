@@ -1,0 +1,1 @@
+java -Xms256m -Xmx2g -XX:+UseParallelGC -cp /home/dev/.claude/scratchpad/tla/tla2tools.jar tlc2.TLC -workers 2 -config fault.ue-no-dedup.cfg -metadir /home/dev/src/PilotSwarm/docs/formal/session-orchestration/elicitation-url/results-ue2/fault.ue-no-dedup/states UrlElicitation.tla 
