@@ -11,7 +11,7 @@
 // not a trusted completion in production.
 // Process ownership: this driver kills only the children it spawned
 // (server, workers). It never scans or kills by process name.
-import { spawn } from "node:child_process";
+import { SpikeProcesses } from "./processes.mjs";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -35,9 +35,10 @@ const arg = (name, fallback) => {
 // Reusable noninteractive core. The interactive CLI and the automated smoke
 // both drive this class, so the tested path and the human path are the same.
 export class SpikeHumanLoop {
-  constructor({ logDir = path.join(here, "results", "walkthrough") } = {}) {
+  constructor({ logDir } = {}) {
     this.logDir = logDir;
-    this.children = [];
+    this.processes = new SpikeProcesses();
+    this.children = this.processes.children;
     this.workerSeq = 0;
     this.worker = null;
     this.serverUrl = null;
@@ -53,10 +54,10 @@ export class SpikeHumanLoop {
   }
 
   async up() {
-    fs.mkdirSync(this.logDir, { recursive: true });
     fs.mkdirSync(path.join(repoRoot, ".tmp"), { recursive: true });
     this.scratch = fs.mkdtempSync(path.join(repoRoot, ".tmp", "ue-walk-"));
     this.dbPath = path.join(this.scratch, "walk.db");
+    this.logDir ??= path.join(this.scratch, "workers");
     await this.startServer();
     this.provider = await SqliteProvider.open(`sqlite:${this.dbPath}`);
     this.client = new Client(this.provider);
@@ -64,63 +65,23 @@ export class SpikeHumanLoop {
   }
 
   async startServer() {
-    const child = spawn(process.execPath, [
-      path.join(here, "server.mjs"),
-      "--port=0",
-      `--auth-token=${this.authToken}`,
-    ], { stdio: ["ignore", "pipe", "pipe"] });
-    this.track(child);
-    const url = await new Promise((resolve, reject) => {
-      let out = "";
-      child.stdout.on("data", (d) => {
-        out += d;
-        const hit = out.match(/SPIKE_SERVER_READY pid=(\d+) port=(\d+) url=(\S+)/);
-        if (hit) resolve(hit[3]);
-      });
-      child.on("exit", (code) => reject(new Error(`server exited early code=${code}`)));
-      setTimeout(() => reject(new Error("server ready timeout")), 10000);
-    });
-    this.serverUrl = url;
-    return url;
+    const server = await this.processes.startServer({ authToken: this.authToken });
+    this.serverUrl = server.url;
+    return server.url;
   }
 
   async startWorker() {
-    const name = `W${++this.workerSeq}`;
-    const logPath = path.join(this.logDir, `${name}.log`);
-    fs.writeFileSync(logPath, "");
-    const child = spawn(process.execPath, [
-      path.join(here, "worker.mjs"),
-      `--db=sqlite:${this.dbPath}`,
-      `--server-url=${this.serverUrl}`,
-      `--auth-token=${this.authToken}`,
-      `--log=${logPath}`,
-    ], { stdio: ["ignore", "ignore", "pipe"] });
-    this.track(child);
-    const startedAt = Date.now();
-    while (Date.now() - startedAt < 15000) {
-      if (fs.readFileSync(logPath, "utf8").includes("SPIKE_WORKER_READY")) break;
-      await sleep(100);
-    }
-    if (!fs.readFileSync(logPath, "utf8").includes("SPIKE_WORKER_READY")) {
-      throw new Error(`worker ${name} ready timeout`);
-    }
-    this.worker = { name, pid: child.pid, child, logPath };
-    return this.worker;
+    const worker = this.processes.startWorker({ name: `W${++this.workerSeq}`, dbPath: this.dbPath,
+      serverUrl: this.serverUrl, authToken: this.authToken, logDir: this.logDir });
+    await worker.ready;
+    this.worker = worker;
+    return worker;
   }
 
-  track(child) {
-    this.children.push({ pid: child.pid, child });
-  }
-
-  // Own children only: never a name-based scan, never an unrelated process.
   async killWorker() {
     if (!this.worker) throw new Error("no running worker");
     const { pid, child } = this.worker;
-    try { process.kill(pid, "SIGKILL"); } catch { /* already dead */ }
-    await new Promise((r) => {
-      if (child.exitCode !== null || child.signalCode) return r();
-      child.once("exit", r);
-    });
+    await this.processes.stop(child);
     this.worker = null;
     return { pid, signal: "SIGKILL" };
   }
@@ -242,17 +203,7 @@ export class SpikeHumanLoop {
   }
 
   async down() {
-    for (const { pid } of this.children) {
-      try { process.kill(pid, "SIGKILL"); } catch { /* already dead */ }
-    }
-    for (const { child } of this.children) {
-      await new Promise((r) => {
-        if (child.exitCode !== null || child.signalCode) return r();
-        child.once("exit", r);
-        setTimeout(r, 2000).unref?.();
-      });
-    }
-    this.children = [];
+    await this.processes.close();
     this.worker = null;
     try { await this.client?.close(); } catch { /* already closed */ }
     try { await this.provider?.close(); } catch { /* already closed */ }

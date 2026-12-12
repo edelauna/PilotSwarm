@@ -5,8 +5,8 @@
 // Checks: no preconsent navigation or effect, no silent completion after
 // consent alone, restart/status recovery with exactly one effect, decline and
 // deadline with no effect, and inert duplicate or late actions. Writes its
-// own evidence to results/interaction-smoke.json; it never touches the
-// original five-scenario evidence in results/evidence.json.
+// own evidence to a fresh temporary directory (or SPIKE_RESULTS_DIR); it never
+// overwrites the historical results/evidence.json or interaction-smoke.json.
 // Cleanup kills only the children this run spawned, never by process name.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,7 +15,8 @@ import { fileURLToPath } from "node:url";
 import { SpikeHumanLoop } from "./walkthrough.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const resultsDir = path.join(here, "results");
+const resultsDir = process.env.SPIKE_RESULTS_DIR ? path.resolve(process.env.SPIKE_RESULTS_DIR)
+  : fs.mkdtempSync(path.join((await import("node:os")).tmpdir(), "ue-walk-evidence-"));
 const evidencePath = path.join(resultsDir, "interaction-smoke.json");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -24,7 +25,7 @@ const t0 = Date.now();
 const mark = () => ({ atUtc: new Date().toISOString(), elapsedMs: Date.now() - t0 });
 
 async function run() {
-  const loop = new SpikeHumanLoop();
+  const loop = new SpikeHumanLoop({ logDir: path.join(resultsDir, "workers") });
   try {
     await loop.up();
 

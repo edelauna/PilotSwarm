@@ -70,14 +70,13 @@ node walkthrough.mjs       # interactive terminal walkthrough (human input)
 
 The spike registers `spike::url-elicitation` 1.0.0 on its own runtime
 ([`spike/urlElicitationOrchestration.ts`](spike/urlElicitationOrchestration.ts))
-and touches no production file. The five-scenario harness writes
-[`spike/results/evidence.json`](spike/results/evidence.json) and
-per-worker logs to
-[`spike/results/workers/`](spike/results/workers/). The interaction
-components write separate evidence: the scripted smoke to
+and touches no production file. New regression and interaction-smoke runs use
+fresh per-run SQLite stores and evidence directories, printed on completion.
+Set `SPIKE_RESULTS_DIR` to select an explicit output directory. Tracked
+[`spike/results/evidence.json`](spike/results/evidence.json), worker logs and
 [`spike/results/interaction-smoke.json`](spike/results/interaction-smoke.json)
-with worker logs in [`spike/results/walkthrough/`](spike/results/walkthrough/),
-and the user-run live session spike to
+remain historical evidence and are not overwritten by normal reruns.
+The user-run live session spike writes to
 [`spike/results/live-spike.log`](spike/results/live-spike.log). The
 manual walkthrough runs in your terminal; its checklist with expected
 results is in [`INTERACTION.md`](INTERACTION.md).
