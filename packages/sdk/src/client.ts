@@ -32,6 +32,7 @@ import { validateWorkspaceText } from "./workspace-check.js";
 import type { SessionCatalog, SessionEvent, SessionVisibility, SessionRow } from "./cms.js";
 import type { MessageSender } from "./message-sender.js";
 import { normalizeMessageSender } from "./message-sender.js";
+import { serializePublicSessionEvent } from "./session-event-admission.js";
 import { assertWorkflowHumanInputAllowed } from "./workflow/input-policy.js";
 import type { FactStore } from "./facts-store.js";
 import { resolveStorageConfig } from "./storage-config.js";
@@ -1820,20 +1821,14 @@ export class PilotSwarmSession {
      * Enqueue a custom event on this session's message queue. F-FU9-2: the event's own `sender` is never trusted (a
      * client could label a person's prompt as an agent's or the runtime's and so merge it with one, FU-9): it is
      * dropped, and `opts.sender`, which the API edge stamps from the validated caller as for sendMessage, is used.
+     * Top-level control fields (`type`, `cmd`, `cancelPending`, `workflowIntake`, `urlElicitation`, `externalHold`,
+     * `urlOperation`) and the `__url_elicitation/` namespace are reserved. Put application-specific fields in a nested
+     * object when their names overlap. Use the dedicated management methods for privileged session controls.
      */
     async sendEvent(eventName: string, data: unknown, opts?: { sender?: MessageSender }): Promise<void> {
-        // Durable workflow intake (design workflow-durable-intake.md section 3): `workflowIntake` is reserved on a
-        // session's message queue, where only a workflow's delivery puts it on a copy. This is the generic event
-        // ingress every transport reaches; it refuses the field (defense in depth: the recipient's claim verifies every
-        // envelope against the store), on the event as given and in its text: the event is serialized once, and that
-        // text, the one enqueued, is checked, so a toJSON cannot add the field after the check. A value JSON cannot
-        // serialize throws as before.
-        const reserved = (value: unknown) => value !== null && typeof value === "object" && !Array.isArray(value)
-            && Object.hasOwn(value, "workflowIntake");
-        const refusal = () => Object.assign(new Error("A session event cannot carry the reserved field workflowIntake."), { code: "INVALID_REQUEST", status: 400 });
-        if (reserved(data)) throw refusal();
-        let serialized = JSON.stringify(data);
-        if (serialized !== undefined && reserved(JSON.parse(serialized))) throw refusal();
+        // All transports reach this ingress. Public events share the mailbox with internal controls, so validation
+        // covers the exact serialized text too: a caller's toJSON must not manufacture a privileged envelope.
+        let serialized = serializePublicSessionEvent(eventName, data);
         if (serialized !== undefined) {
             const parsed = JSON.parse(serialized);
             if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
