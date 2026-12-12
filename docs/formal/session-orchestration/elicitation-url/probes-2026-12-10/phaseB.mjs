@@ -1,0 +1,14 @@
+import { CopilotClient, cfg, log } from "./common.mjs";
+import { readFileSync } from "node:fs";
+const id = readFileSync(process.argv[2], "utf8");
+const client = new CopilotClient();
+const session = await client.resumeSession(id, cfg(async (ctx) => { log("B.handler", ctx); return { action: "cancel" }; }));
+session.on((e) => log("B.event." + e.type, e.data));
+const t = async (name, f) => { try { log("B.api." + name, await f()); } catch (e) { log("B.api." + name + ".error", String(e).slice(0, 300)); } };
+await new Promise((r) => setTimeout(r, 6000));
+await t("getEvents(elicit/tool types)", async () => (await session.getEvents()).filter((e) => /elicitation|tool\.execution|user\.message/.test(e.type)).map((e) => ({ type: e.type, ephemeral: e.ephemeral, data: e.data })));
+await t("tools.listPendingRequests", () => session.rpc.tools.listPendingRequests());
+await t("permissions.pendingRequests", () => session.rpc.permissions.pendingRequests());
+await t("queue.pendingItems", () => session.rpc.queue.pendingItems());
+await t("ui.handlePendingElicitation(old requestId)", () => session.rpc.ui.handlePendingElicitation({ requestId: process.argv[3], result: { action: "cancel" } }));
+process.exit(0);

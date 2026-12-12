@@ -1,0 +1,10 @@
+# docs/formal/.gitignore ignores every folder named "results" (run-tlc.sh's
+# default output), and the root .gitignore ignores *.log. This spike's results
+# folder holds submission evidence only: the sanitized evidence.json, the
+# per-worker execution logs, and the separate interaction-smoke evidence with
+# its walkthrough worker logs. Re-include exactly those.
+!/results/
+!/results/workers/*.log
+!/results/walkthrough/*.log
+!/results/live-spike.log
+!/results/interaction-smoke.json

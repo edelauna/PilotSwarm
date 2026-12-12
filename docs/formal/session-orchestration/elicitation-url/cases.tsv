@@ -1,0 +1,17 @@
+ue.hold-1	ue.hold-1.cfg	UrlElicitation
+ue.hold-2x2	ue.hold-2x2.cfg	UrlElicitation
+ue.hold-crash	ue.hold-crash.cfg	UrlElicitation
+fault.ue-consent-settles	fault.ue-consent-settles.cfg	UrlElicitation
+fault.ue-wrong-server	fault.ue-wrong-server.cfg	UrlElicitation
+fault.ue-settle-at-deadline	fault.ue-settle-at-deadline.cfg	UrlElicitation
+fault.ue-retry-any	fault.ue-retry-any.cfg	UrlElicitation
+fault.ue-retry-no-consent	fault.ue-retry-no-consent.cfg	UrlElicitation
+fault.ue-retry-timedout	fault.ue-retry-timedout.cfg	UrlElicitation
+fault.ue-deadline-reset	fault.ue-deadline-reset.cfg	UrlElicitation
+fault.ue-restart-loss	fault.ue-restart-loss.cfg	UrlElicitation
+fault.ue-worker-crashed	fault.ue-worker-crashed.cfg	UrlElicitation
+fault.ue-no-dedup	fault.ue-no-dedup.cfg	UrlElicitation
+fault.ue-expose-late	fault.ue-expose-late.cfg	UrlElicitation
+fault.ue-external-claim	fault.ue-external-claim.cfg	UrlElicitation
+fault.ue-nav-after-close	fault.ue-nav-after-close.cfg	UrlElicitation
+wit.ue-navigate	wit.ue-navigate.cfg	UrlElicitation

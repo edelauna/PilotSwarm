@@ -1,0 +1,97 @@
+{
+  "startedAt": "2026-12-12T03:10:32.101Z",
+  "sdk": "1.0.34",
+  "cli": "1.0.112",
+  "scenarios": [
+    {
+      "kind": "normal",
+      "passed": true,
+      "requestId": "99aeb105-3755-4b76-bd87-0dfa3694bb92",
+      "toolCallId": "call_db558d3c921a47578c6fab0b",
+      "initialUserMessages": 1,
+      "operationStatus": "completed",
+      "effects": 1,
+      "deadlinePreserved": true,
+      "resultReceivedByAgent": true,
+      "duplicate": {
+        "success": false
+      },
+      "postResumeUserMessages": null,
+      "extraToolRequests": 0
+    },
+    {
+      "kind": "restart",
+      "passed": true,
+      "requestId": "f1b86076-118e-41d4-abe7-efa7e9f00d24",
+      "toolCallId": "call_f7f71636aa644059b8bca391",
+      "initialUserMessages": 1,
+      "sameRequestRecovered": true,
+      "operationStatus": "completed",
+      "effects": 1,
+      "deadlinePreserved": true,
+      "resultReceivedByAgent": true,
+      "duplicate": {
+        "success": false
+      },
+      "postResumeUserMessages": 0,
+      "extraToolRequests": 0
+    },
+    {
+      "kind": "cancel",
+      "passed": true,
+      "requestId": "6ceffdcb-b0b6-46d0-9df2-de9ca73cf407",
+      "toolCallId": "call_370ac291189648369a3ff0f8",
+      "initialUserMessages": 1,
+      "operationStatus": "cancelled",
+      "effects": 0,
+      "deadlinePreserved": true,
+      "resultReceivedByAgent": true,
+      "duplicate": {
+        "success": false
+      },
+      "postResumeUserMessages": null,
+      "extraToolRequests": 0
+    },
+    {
+      "kind": "timeout",
+      "passed": true,
+      "requestId": "fe5cc562-3ec2-42aa-9683-f5add828ddd6",
+      "toolCallId": "call_5fd5341c848348c8a8eb5b85",
+      "initialUserMessages": 1,
+      "operationStatus": "timedOut",
+      "effects": 0,
+      "deadlinePreserved": true,
+      "resultReceivedByAgent": true,
+      "duplicate": {
+        "success": false
+      },
+      "postResumeUserMessages": null,
+      "extraToolRequests": 0
+    },
+    {
+      "kind": "after-effect-restart",
+      "passed": true,
+      "requestId": "3bfdea35-5de8-4180-a455-c97e766f20f7",
+      "toolCallId": "call_4812f626850a43e1999121bc",
+      "initialUserMessages": 1,
+      "operationStatus": "completed",
+      "effects": 1,
+      "deadlinePreserved": true,
+      "sameRequestRecovered": true,
+      "persistedOutcomeRecovered": true,
+      "resultReceivedByAgent": true,
+      "duplicate": {
+        "success": false
+      },
+      "postResumeUserMessages": 0,
+      "extraToolRequests": 0
+    }
+  ],
+  "finishedAt": "2026-12-12T03:12:20.284Z",
+  "executionNotes": [
+    "First four cases ran together; after-effect-restart ran separately.",
+    "Copilot runtime and durable worker were restarted; supervising probe host remained alive.",
+    "Mock authorization and navigation semantics reuse the frozen spike; no real OAuth or browser.",
+    "SDK and CLI fields identify the installed pinned package versions, not an independently negotiated runtime capability."
+  ]
+}

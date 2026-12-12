@@ -1,0 +1,1 @@
+java -Xmx2g -cp /home/dev/.claude/scratchpad/tla/tla2tools.jar tla2sany.SANY UrlElicitation.tla 

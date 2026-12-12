@@ -1,0 +1,810 @@
+[
+ {
+  "id": "ue.hold-1",
+  "module": "UrlElicitation",
+  "config": "ue.hold-1.cfg",
+  "mode": "reviewed",
+  "meaning": "confirmed",
+  "spec": "Spec",
+  "expected": "PASS",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"none\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_SettleGenuine",
+   "Inv_NoRetryBeforeAllSettled",
+   "Inv_EffectOnce",
+   "Inv_PersistBeforeExpose",
+   "Inv_NavigateAfterConsent",
+   "Inv_DeadlineOnce",
+   "Inv_ClaimsBoundToLocal",
+   "Inv_ExpiryWinsTies",
+   "Inv_NavFenced",
+   "Inv_ParkedFenced",
+   "Inv_SettleSurvivesRestart"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "One required elicitation, one server: consent, navigation, early or late completion, expiry, cancel, park and restart all interleave; the deadline fences settlement; every invariant holds.",
+  "tlc": {
+   "comment": "ue.hold-1 (expected PASS): one required elicitation, one server, full user, completion, park and expiry interleaving.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"none\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_SettleGenuine",
+    "Inv_NoRetryBeforeAllSettled",
+    "Inv_EffectOnce",
+    "Inv_PersistBeforeExpose",
+    "Inv_NavigateAfterConsent",
+    "Inv_DeadlineOnce",
+    "Inv_ClaimsBoundToLocal",
+    "Inv_ExpiryWinsTies",
+    "Inv_NavFenced",
+    "Inv_ParkedFenced",
+    "Inv_SettleSurvivesRestart"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "ue.hold-2x2",
+  "module": "UrlElicitation",
+  "config": "ue.hold-2x2.cfg",
+  "mode": "reviewed",
+  "meaning": "confirmed",
+  "spec": "Spec",
+  "expected": "PASS",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\", \"e2\"}",
+   "Servers": "{\"s1\", \"s2\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"none\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_SettleGenuine",
+   "Inv_NoRetryBeforeAllSettled",
+   "Inv_EffectOnce",
+   "Inv_PersistBeforeExpose",
+   "Inv_NavigateAfterConsent",
+   "Inv_DeadlineOnce",
+   "Inv_ClaimsBoundToLocal",
+   "Inv_ExpiryWinsTies",
+   "Inv_NavFenced",
+   "Inv_ParkedFenced",
+   "Inv_SettleSurvivesRestart"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Two required elicitations and two server identities: the retry gate waits for consent, a recorded navigation and a genuine settlement of both, and wrong-server or stale completions are rejected.",
+  "tlc": {
+   "comment": "ue.hold-2x2 (expected PASS): two required elicitations, two server identities, multiplicity and fencing under interleaving.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\", \"e2\"}",
+    "Servers": "{\"s1\", \"s2\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"none\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_SettleGenuine",
+    "Inv_NoRetryBeforeAllSettled",
+    "Inv_EffectOnce",
+    "Inv_PersistBeforeExpose",
+    "Inv_NavigateAfterConsent",
+    "Inv_DeadlineOnce",
+    "Inv_ClaimsBoundToLocal",
+    "Inv_ExpiryWinsTies",
+    "Inv_NavFenced",
+    "Inv_ParkedFenced",
+    "Inv_SettleSurvivesRestart"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "ue.hold-crash",
+  "module": "UrlElicitation",
+  "config": "ue.hold-crash.cfg",
+  "mode": "reviewed",
+  "meaning": "confirmed",
+  "spec": "Spec",
+  "expected": "PASS",
+  "constants": {
+   "ClockMax": "4",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"none\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_SettleGenuine",
+   "Inv_NoRetryBeforeAllSettled",
+   "Inv_EffectOnce",
+   "Inv_PersistBeforeExpose",
+   "Inv_NavigateAfterConsent",
+   "Inv_DeadlineOnce",
+   "Inv_ClaimsBoundToLocal",
+   "Inv_ExpiryWinsTies",
+   "Inv_NavFenced",
+   "Inv_ParkedFenced",
+   "Inv_SettleSurvivesRestart"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "A wider clock with crash and restart anywhere: the worker parks, worker acts stop while parked, and the durable record carries the deadline, the settlements, the consents and the navigations across restarts.",
+  "tlc": {
+   "comment": "ue.hold-crash (expected PASS): crash and restart at every point over a wider clock; the parked worker fences acts; the durable record carries the contract.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "4",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"none\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_SettleGenuine",
+    "Inv_NoRetryBeforeAllSettled",
+    "Inv_EffectOnce",
+    "Inv_PersistBeforeExpose",
+    "Inv_NavigateAfterConsent",
+    "Inv_DeadlineOnce",
+    "Inv_ClaimsBoundToLocal",
+    "Inv_ExpiryWinsTies",
+    "Inv_NavFenced",
+    "Inv_ParkedFenced",
+    "Inv_SettleSurvivesRestart"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-consent-settles",
+  "module": "UrlElicitation",
+  "config": "fault.ue-consent-settles.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"consent-settles\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_SettleGenuine"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: the user's consent also settles the elicitation. Inv_SettleGenuine must fail: consent is not completion, and the retry gate still reads consents.",
+  "tlc": {
+   "comment": "fault.ue-consent-settles (expected safety): consent settles the elicitation; Inv_SettleGenuine must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"consent-settles\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_SettleGenuine"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-wrong-server",
+  "module": "UrlElicitation",
+  "config": "fault.ue-wrong-server.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\", \"s2\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"no-server-check\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_SettleGenuine"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: the settlement check drops the server and generation fence. Inv_SettleGenuine must fail on s2 or gen 0.",
+  "tlc": {
+   "comment": "fault.ue-wrong-server (expected safety): settlement without the server and generation fence; Inv_SettleGenuine must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\", \"s2\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"no-server-check\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_SettleGenuine"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-settle-at-deadline",
+  "module": "UrlElicitation",
+  "config": "fault.ue-settle-at-deadline.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"late-settle\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_ExpiryWinsTies"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: the settlement check drops the deadline fence, so a completion at the deadline settles the open record and beats expiry. Inv_ExpiryWinsTies must fail.",
+  "tlc": {
+   "comment": "fault.ue-settle-at-deadline (expected safety): a completion settles at the deadline and wins the tie; Inv_ExpiryWinsTies must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"late-settle\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_ExpiryWinsTies"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-retry-any",
+  "module": "UrlElicitation",
+  "config": "fault.ue-retry-any.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\", \"e2\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"retry-any\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_NoRetryBeforeAllSettled"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: the retry gate fires after any one of two required elicitations settles. Inv_NoRetryBeforeAllSettled must fail.",
+  "tlc": {
+   "comment": "fault.ue-retry-any (expected safety): retry after any one of two settles; Inv_NoRetryBeforeAllSettled must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\", \"e2\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"retry-any\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_NoRetryBeforeAllSettled"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-retry-no-consent",
+  "module": "UrlElicitation",
+  "config": "fault.ue-retry-no-consent.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\", \"e2\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"retry-no-consent\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_NoRetryBeforeAllSettled"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: both required elicitations settle genuinely, but the dispatch skips the consent and navigation gate. An early completion is recorded, yet it must not bypass consent. Inv_NoRetryBeforeAllSettled must fail.",
+  "tlc": {
+   "comment": "fault.ue-retry-no-consent (expected safety): dispatch without accepted consent or recorded navigation; Inv_NoRetryBeforeAllSettled must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\", \"e2\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"retry-no-consent\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_NoRetryBeforeAllSettled"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-retry-timedout",
+  "module": "UrlElicitation",
+  "config": "fault.ue-retry-timedout.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"retry-timedout\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_NoRetryBeforeAllSettled"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: the retry gate fires on a timed-out generation with no completion. Inv_NoRetryBeforeAllSettled must fail.",
+  "tlc": {
+   "comment": "fault.ue-retry-timedout (expected safety): retry after expiry with no completion; Inv_NoRetryBeforeAllSettled must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"retry-timedout\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_NoRetryBeforeAllSettled"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-deadline-reset",
+  "module": "UrlElicitation",
+  "config": "fault.ue-deadline-reset.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"deadline-reset\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_DeadlineOnce"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: restart recomputes the deadline instead of restoring it. Inv_DeadlineOnce must fail.",
+  "tlc": {
+   "comment": "fault.ue-deadline-reset (expected safety): a restart resets the deadline; Inv_DeadlineOnce must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"deadline-reset\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_DeadlineOnce"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-restart-loss",
+  "module": "UrlElicitation",
+  "config": "fault.ue-restart-loss.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"restart-loss\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_SettleSurvivesRestart"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: the restart drops the settlements and leaves the deadline unchanged, so Inv_DeadlineOnce still holds. The settled0 shadow detects the loss; Inv_SettleSurvivesRestart must fail. The shadow checks the model's use of the assumed atomic-persistence contract, not a storage engine.",
+  "tlc": {
+   "comment": "fault.ue-restart-loss (expected safety): a restart loses settlements under an unchanged deadline; Inv_SettleSurvivesRestart must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"restart-loss\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_SettleSurvivesRestart"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-worker-crashed",
+  "module": "UrlElicitation",
+  "config": "fault.ue-worker-crashed.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"worker-crashed\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_ParkedFenced"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: the parked worker dispatches the fully settled record while crashed. Inv_ParkedFenced must fail.",
+  "tlc": {
+   "comment": "fault.ue-worker-crashed (expected safety): a dispatch while the worker is parked; Inv_ParkedFenced must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"worker-crashed\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_ParkedFenced"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-no-dedup",
+  "module": "UrlElicitation",
+  "config": "fault.ue-no-dedup.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "FALSE",
+   "Fault": "\"none\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_EffectOnce"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: no server idempotency key. Each dispatch carries one effect opportunity, and a crash between the effect and the recorded result lets a second dispatch apply a second mutation. Inv_EffectOnce must fail.",
+  "tlc": {
+   "comment": "fault.ue-no-dedup (expected safety): no server idempotency key; a crash-interrupted dispatch replays and mutates twice; Inv_EffectOnce must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "FALSE",
+    "Fault": "\"none\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_EffectOnce"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-expose-late",
+  "module": "UrlElicitation",
+  "config": "fault.ue-expose-late.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"expose-late\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_PersistBeforeExpose"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: actionable UI appears before Persist. Inv_PersistBeforeExpose must fail.",
+  "tlc": {
+   "comment": "fault.ue-expose-late (expected safety): UI before the record persists; Inv_PersistBeforeExpose must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"expose-late\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_PersistBeforeExpose"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-external-claim",
+  "module": "UrlElicitation",
+  "config": "fault.ue-external-claim.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"external-claim\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_ClaimsBoundToLocal"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: expiry records the claim that the external grant stopped. Inv_ClaimsBoundToLocal must fail.",
+  "tlc": {
+   "comment": "fault.ue-external-claim (expected safety): expiry claims the external grant stopped; Inv_ClaimsBoundToLocal must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"external-claim\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_ClaimsBoundToLocal"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "fault.ue-nav-after-close",
+  "module": "UrlElicitation",
+  "config": "fault.ue-nav-after-close.cfg",
+  "mode": "deliberate",
+  "meaning": "fault",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"nav-after-close\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_NavFenced"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Sabotage: navigation drops the terminal-status and deadline fence, so the URL opens after cancel or expiry, or on an open record past the deadline. Inv_NavFenced must fail.",
+  "tlc": {
+   "comment": "fault.ue-nav-after-close (expected safety): navigation after the generation closed; Inv_NavFenced must fail.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"nav-after-close\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_NavFenced"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ },
+ {
+  "id": "wit.ue-navigate",
+  "module": "UrlElicitation",
+  "config": "wit.ue-navigate.cfg",
+  "mode": "witness",
+  "meaning": "reachability",
+  "spec": "Spec",
+  "expected": "safety",
+  "constants": {
+   "ClockMax": "3",
+   "Timeout": "2",
+   "Required": "{\"e1\"}",
+   "Servers": "{\"s1\"}",
+   "Server": "\"s1\"",
+   "Dedup": "TRUE",
+   "Fault": "\"none\""
+  },
+  "invariants": [
+   "TypeOK",
+   "Inv_NeverNavigated"
+  ],
+  "properties": [],
+  "deadlock": false,
+  "note": "Witness: Inv_NeverNavigated must fail, which shows consent then navigation is reachable and the consent and navigation guards are not vacuous.",
+  "tlc": {
+   "comment": "wit.ue-navigate (expected safety): a witness; navigation is reachable, so the consent and navigation guards are not vacuous.",
+   "spec": "Spec",
+   "constants": {
+    "ClockMax": "3",
+    "Timeout": "2",
+    "Required": "{\"e1\"}",
+    "Servers": "{\"s1\"}",
+    "Server": "\"s1\"",
+    "Dedup": "TRUE",
+    "Fault": "\"none\""
+   },
+   "invariants": [
+    "TypeOK",
+    "Inv_NeverNavigated"
+   ],
+   "properties": [],
+   "deadlock": false
+  }
+ }
+]

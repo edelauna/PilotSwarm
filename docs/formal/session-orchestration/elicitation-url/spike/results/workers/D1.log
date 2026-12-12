@@ -1,0 +1,7 @@
+2026-12-12T01:47:39.979Z SPIKE_WORKER_READY pid=35955 db=sqlite:/home/dev/src/PilotSwarm/.tmp/ue-spike-U9WKXR/spike.db
+2026-12-12T01:47:40.288Z activity-start ue_mcp_call op=op-D
+2026-12-12T01:47:40.349Z activity-end ue_mcp_call op=op-D kind=url_required
+2026-12-12T01:47:41.266Z activity-start ue_query_status op=op-D
+2026-12-12T01:47:41.274Z activity-end ue_query_status op=op-D kind=status
+2026-12-12T01:47:41.481Z activity-start ue_apply_effect op=op-D
+2026-12-12T01:47:41.490Z crash-inject ue_apply_effect op=op-D pid=35955

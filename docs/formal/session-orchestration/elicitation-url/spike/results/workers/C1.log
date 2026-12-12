@@ -1,0 +1,3 @@
+2026-12-12T01:47:38.587Z SPIKE_WORKER_READY pid=35840 db=sqlite:/home/dev/src/PilotSwarm/.tmp/ue-spike-U9WKXR/spike.db
+2026-12-12T01:47:38.896Z activity-start ue_mcp_call op=op-C
+2026-12-12T01:47:38.944Z activity-end ue_mcp_call op=op-C kind=url_required

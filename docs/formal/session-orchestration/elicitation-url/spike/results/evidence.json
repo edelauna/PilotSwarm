@@ -1,0 +1,390 @@
+{
+  "startedAtUtc": "2026-12-12T01:47:30.912Z",
+  "scratch": "/home/dev/src/PilotSwarm/.tmp/ue-spike-U9WKXR",
+  "dbPath": "/home/dev/src/PilotSwarm/.tmp/ue-spike-U9WKXR/spike.db",
+  "scenarios": {
+    "A": {
+      "instanceId": "ue-spike-A",
+      "waiting": {
+        "parsed": {
+          "phase": "waiting",
+          "v": "1.0.0",
+          "operationId": "op-A",
+          "gen": 1,
+          "deadline": 1797040071415,
+          "required": [
+            "el-op-A"
+          ],
+          "consents": [],
+          "navigated": [],
+          "settled": [],
+          "rejected": 0
+        },
+        "status": {
+          "status": "Running",
+          "customStatus": "{\"phase\":\"waiting\",\"v\":\"1.0.0\",\"operationId\":\"op-A\",\"gen\":1,\"deadline\":1797040071415,\"required\":[\"el-op-A\"],\"consents\":[],\"navigated\":[],\"settled\":[],\"rejected\":0}",
+          "customStatusVersion": 1
+        }
+      },
+      "deadline0": 1797040071415,
+      "kill": {
+        "pid": 35347,
+        "signal": "SIGKILL",
+        "atUtc": "2026-12-12T01:47:31.764Z",
+        "elapsedMs": 852
+      },
+      "consentAt": {
+        "atUtc": "2026-12-12T01:47:31.769Z",
+        "elapsedMs": 857
+      },
+      "authAt": {
+        "kind": "completed",
+        "operationId": "op-A",
+        "completedAtMs": 1797040051814
+      },
+      "pids": [
+        35347,
+        35432
+      ],
+      "w1StderrTail": "",
+      "out": {
+        "status": "completed",
+        "operationId": "op-A",
+        "gen": 1,
+        "deadline": 1797040071415,
+        "required": [
+          "el-op-A"
+        ],
+        "consents": [
+          "el-op-A"
+        ],
+        "navigated": [
+          "el-op-A"
+        ],
+        "settled": [
+          "el-op-A"
+        ],
+        "rejected": [],
+        "effectApplied": true,
+        "duplicate": false,
+        "effectCount": 1,
+        "claims": {}
+      },
+      "effectCount": 1,
+      "history": [
+        {
+          "kind": "OrchestrationStarted",
+          "ts": 1797040051314
+        },
+        {
+          "kind": "ActivityScheduled",
+          "ts": 1797040051315
+        },
+        {
+          "kind": "ActivityCompleted",
+          "ts": 1797040051418
+        },
+        {
+          "kind": "ActivityScheduled",
+          "ts": 1797040051419
+        },
+        {
+          "kind": "ActivityCompleted",
+          "ts": 1797040051616
+        },
+        {
+          "kind": "ActivityScheduled",
+          "ts": 1797040051617
+        },
+        {
+          "kind": "ActivityCompleted",
+          "ts": 1797040051723
+        },
+        {
+          "kind": "CustomStatusUpdated",
+          "ts": 1797040051724
+        },
+        {
+          "kind": "QueueSubscribed",
+          "ts": 1797040051724
+        },
+        {
+          "kind": "TimerCreated",
+          "ts": 1797040051724
+        },
+        {
+          "kind": "QueueEventDelivered",
+          "ts": 1797040051968
+        },
+        {
+          "kind": "ActivityScheduled",
+          "ts": 1797040051969
+        },
+        {
+          "kind": "TimerFired",
+          "ts": 1797040052170
+        },
+        {
+          "kind": "ActivityCompleted",
+          "ts": 1797040052170
+        },
+        {
+          "kind": "ActivityScheduled",
+          "ts": 1797040052171
+        },
+        {
+          "kind": "ActivityCompleted",
+          "ts": 1797040052274
+        },
+        {
+          "kind": "CustomStatusUpdated",
+          "ts": 1797040052274
+        },
+        {
+          "kind": "QueueSubscribed",
+          "ts": 1797040052274
+        },
+        {
+          "kind": "TimerCreated",
+          "ts": 1797040052274
+        },
+        {
+          "kind": "TimerFired",
+          "ts": 1797040052578
+        },
+        {
+          "kind": "ActivityScheduled",
+          "ts": 1797040052579
+        },
+        {
+          "kind": "QueueSubscriptionCancelled",
+          "ts": 1797040052579
+        },
+        {
+          "kind": "ActivityCompleted",
+          "ts": 1797040052681
+        },
+        {
+          "kind": "ActivityScheduled",
+          "ts": 1797040052682
+        },
+        {
+          "kind": "ActivityCompleted",
+          "ts": 1797040052983
+        },
+        {
+          "kind": "ActivityScheduled",
+          "ts": 1797040052985
+        },
+        {
+          "kind": "ActivityCompleted",
+          "ts": 1797040053088
+        },
+        {
+          "kind": "CustomStatusUpdated",
+          "ts": 1797040053089
+        },
+        {
+          "kind": "ActivityScheduled",
+          "ts": 1797040053089
+        },
+        {
+          "kind": "ActivityCompleted",
+          "ts": 1797040053195
+        },
+        {
+          "kind": "OrchestrationCompleted",
+          "ts": 1797040053198
+        }
+      ],
+      "atUtc": "2026-12-12T01:47:33.223Z",
+      "elapsedMs": 2311
+    },
+    "B": {
+      "instanceId": "ue-spike-B",
+      "out": {
+        "status": "timedOut",
+        "operationId": "op-B",
+        "gen": 1,
+        "deadline": 1797040055577,
+        "required": [
+          "el-op-B"
+        ],
+        "consents": [
+          "el-op-B"
+        ],
+        "navigated": [
+          "el-op-B"
+        ],
+        "settled": [],
+        "rejected": [],
+        "effectApplied": false,
+        "claims": {}
+      },
+      "effects": 0,
+      "atUtc": "2026-12-12T01:47:35.718Z",
+      "elapsedMs": 4806
+    },
+    "B2": {
+      "instanceId": "ue-spike-B2",
+      "out": {
+        "status": "timedOut",
+        "operationId": "op-B2",
+        "gen": 1,
+        "deadline": 1797040058072,
+        "required": [
+          "el-op-B2"
+        ],
+        "consents": [],
+        "navigated": [],
+        "settled": [
+          "el-op-B2"
+        ],
+        "rejected": [],
+        "effectApplied": false,
+        "claims": {}
+      },
+      "effects": 0,
+      "atUtc": "2026-12-12T01:47:38.441Z",
+      "elapsedMs": 7529
+    },
+    "C": {
+      "instanceId": "ue-spike-C",
+      "out": {
+        "status": "cancelled",
+        "operationId": "op-C",
+        "gen": 1,
+        "deadline": 1797040078793,
+        "required": [
+          "el-op-C"
+        ],
+        "consents": [],
+        "navigated": [],
+        "settled": [],
+        "rejected": [
+          {
+            "reason": "not-genuine",
+            "serverKey": "other-server",
+            "gen": 1,
+            "elicitationId": "el-op-C"
+          },
+          {
+            "reason": "not-genuine",
+            "serverKey": "controlled-spike-server",
+            "gen": 0,
+            "elicitationId": "el-op-C"
+          }
+        ],
+        "effectApplied": false,
+        "claims": {}
+      },
+      "effects": 0,
+      "atUtc": "2026-12-12T01:47:39.815Z",
+      "elapsedMs": 8903
+    },
+    "D": {
+      "instanceId": "ue-spike-D",
+      "kill": {
+        "pid": 35955,
+        "signal": "SIGKILL",
+        "atUtc": "2026-12-12T01:47:41.593Z",
+        "elapsedMs": 10681
+      },
+      "pids": [
+        35955,
+        36071
+      ],
+      "out": {
+        "status": "completed",
+        "operationId": "op-D",
+        "gen": 1,
+        "deadline": 1797040080184,
+        "required": [
+          "el-op-D"
+        ],
+        "consents": [
+          "el-op-D"
+        ],
+        "navigated": [
+          "el-op-D"
+        ],
+        "settled": [
+          "el-op-D"
+        ],
+        "rejected": [],
+        "effectApplied": true,
+        "duplicate": true,
+        "effectCount": 1,
+        "claims": {}
+      },
+      "midStateEffects": 1,
+      "finalEffects": 1,
+      "crashWindow": "server mutation committed, activity result not committed; fenced by key ue:op-D:g1",
+      "atUtc": "2026-12-12T01:48:11.646Z",
+      "elapsedMs": 40735
+    }
+  },
+  "serverPid": 35338,
+  "serverUrl": "http://127.0.0.1:45159/mcp",
+  "finishedAtUtc": "2026-12-12T01:48:11.647Z",
+  "totalElapsedMs": 40735,
+  "finalServerState": {
+    "operations": [
+      {
+        "operationId": "op-A",
+        "gen": 1,
+        "elicitationId": "el-op-A",
+        "url": "https://auth.example.test/consent?op=op-A",
+        "authorized": true,
+        "completedAtMs": 1797040051814,
+        "appliedKeys": [
+          "ue:op-A:g1"
+        ],
+        "effects": 1
+      },
+      {
+        "operationId": "op-B",
+        "gen": 1,
+        "elicitationId": "el-op-B",
+        "url": "https://auth.example.test/consent?op=op-B",
+        "authorized": false,
+        "completedAtMs": null,
+        "appliedKeys": [],
+        "effects": 0
+      },
+      {
+        "operationId": "op-B2",
+        "gen": 1,
+        "elicitationId": "el-op-B2",
+        "url": "https://auth.example.test/consent?op=op-B2",
+        "authorized": true,
+        "completedAtMs": 1797040056419,
+        "appliedKeys": [],
+        "effects": 0
+      },
+      {
+        "operationId": "op-C",
+        "gen": 1,
+        "elicitationId": "el-op-C",
+        "url": "https://auth.example.test/consent?op=op-C",
+        "authorized": false,
+        "completedAtMs": null,
+        "appliedKeys": [],
+        "effects": 0
+      },
+      {
+        "operationId": "op-D",
+        "gen": 1,
+        "elicitationId": "el-op-D",
+        "url": "https://auth.example.test/consent?op=op-D",
+        "authorized": true,
+        "completedAtMs": 1797040060511,
+        "appliedKeys": [
+          "ue:op-D:g1"
+        ],
+        "effects": 1
+      }
+    ],
+    "totalEffects": 2
+  }
+}
