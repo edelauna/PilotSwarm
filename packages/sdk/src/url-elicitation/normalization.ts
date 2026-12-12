@@ -23,6 +23,7 @@ export class SecretChallenge {
 }
 export type NormalizedControlledReply =
     | { kind: 'ready' }
+    | { kind: 'not_applied' }
     | { kind: 'challenge'; challenge: SecretChallenge }
     | { kind: 'completed'; result: string }
     | { kind: 'status'; completedIds: readonly string[] };
@@ -52,7 +53,7 @@ export function normalizedOutcome(value: unknown, sensitiveValues: readonly stri
 
 /** Validate ephemeral adapter values before any encryption, owner record or activity return. */
 export function normalizeControlledReply(
-    method: 'prepare' | 'status' | 'dispatch', reply: ControlledReply, expected: ControlledInvocation,
+    method: 'prepare' | 'status' | 'dispatch' | 'resolve', reply: ControlledReply, expected: ControlledInvocation,
     requiredIds: readonly string[], sensitiveValues: readonly string[],
 ): NormalizedControlledReply {
     if (!Array.isArray(sensitiveValues) || !Array.isArray(requiredIds)) throw new InvalidControlledReply();
@@ -74,6 +75,7 @@ export function normalizeControlledReply(
     }
     const value = identity(reply.value, expected);
     if (value.state === 'completed') return { kind: 'completed', result: normalizedOutcome(value.result, sensitiveValues) };
+    if (method === 'resolve' && value.state === 'not_applied') return { kind: 'not_applied' };
     if (method === 'prepare' && value.state === 'ready') return { kind: 'ready' };
     if (method === 'status' && ['pending', 'authorized'].includes(String(value.state))) {
         if (requiredIds.length < 1 || requiredIds.length > 2 || new Set(requiredIds).size !== requiredIds.length || !requiredIds.every(id) ||

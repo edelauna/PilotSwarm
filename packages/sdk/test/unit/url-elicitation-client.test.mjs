@@ -127,7 +127,7 @@ test('unadvertised form elicitation cannot obtain acceptance', async () => {
     finally { await f.close(); }
 });
 
-for (const name of ['challengeReplay', 'generationFencing']) test(`rejects a server without ${name} before discovery`, async () => {
+for (const name of ['challengeReplay', 'generationFencing', 'generationResolution']) test(`rejects a server without ${name} before discovery`, async () => {
     const f = await fixture({ omitCapability: name });
     try { await assert.rejects(f.client.discover(), error => error.code === 'capability'); assert.equal(f.lists(), 0); }
     finally { await f.close(); }
