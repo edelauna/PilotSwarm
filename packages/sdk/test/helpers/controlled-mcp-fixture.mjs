@@ -11,11 +11,13 @@ export async function startControlledFixture(database) {
         child.once('error', () => { clearTimeout(timer); reject(new Error('fixture_start_failure')); });
         child.once('exit', () => { clearTimeout(timer); reject(new Error('fixture_early_exit')); });
     });
-    const client = new ControlledMcpClient({ serverKey: 'fixture', endpoint: 'https://fixture.example.test/mcp', headers: { Authorization: 'Bearer fixture-only' }, tools: ['protected_write'] },
-        (_url, headers, fetch) => new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${ready}/mcp`), { fetch, requestInit: { headers } }));
-    child.once('exit', () => { void client.close(); });
+    const clients = new Set();
+    const createClient = () => { const instance = new ControlledMcpClient({ serverKey: 'fixture', endpoint: 'https://fixture.example.test/mcp', headers: { Authorization: 'Bearer fixture-only' }, tools: ['protected_write'] },
+        (_url, headers, fetch) => new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${ready}/mcp`), { fetch, requestInit: { headers } })); clients.add(instance); return instance; };
+    const client = createClient();
+    child.once('exit', () => { for (const instance of clients) void instance.close(); });
     let sequence = 0;
-    return { client, child, command(command, value) {
+    return { client, createClient, child, command(command, value) {
         const id = ++sequence;
         return new Promise((resolve, reject) => {
             const listener = message => { if (message.id === id) { clearTimeout(timer); child.off('message', listener); resolve(message); } };
@@ -23,7 +25,7 @@ export async function startControlledFixture(database) {
             child.on('message', listener); child.send({ command, value, id });
         });
     }, async close() {
-        await client.close();
+        await Promise.all([...clients].map(instance => instance.close()));
         if (child.exitCode === null && child.signalCode === null) { const exited = once(child, 'exit'); child.kill('SIGKILL'); await exited; }
     } };
 }

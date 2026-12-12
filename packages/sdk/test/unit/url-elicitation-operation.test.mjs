@@ -32,8 +32,8 @@ test('prepare/recovery stays effect-free across a changing grant and dispatch re
         // Lose the prepare response before owner persistence, then recover on a fresh client/server.
         await f.close(); f = await start(database);
         await f.command('grant', true);
-        assert.equal((await f.client.prepare(input())).value.state, 'ready');
-        assert.equal((await f.client.prepare(input())).value.state, 'ready');
+        assert.equal((await f.client.prepare(input())).kind, 'url_required');
+        assert.equal((await f.client.prepare(input())).kind, 'url_required');
         assert.equal((await f.client.authorizationStatus(input())).value.state, 'authorized');
         await assert.rejects(f.client.dispatch(input(), undefined), error => error.code === 'admission');
         await assert.rejects(f.client.dispatch(input(), { ...admission(input()), generation: 2 }), error => error.code === 'admission');
@@ -129,6 +129,7 @@ test('SQLite rolls back an effect when the server process dies before the atomic
     let f = await start(database);
     try {
         await f.command('grant', true);
+        await f.client.prepare(input());
         await f.command('crashBeforeCommit');
         const exited = once(f.child, 'exit');
         await assert.rejects(f.client.dispatch(input(), admission(input())), error => error.code === 'request');
@@ -145,6 +146,7 @@ test('two real server processes racing on the same SQLite store commit one effec
     const a = await start(database), b = await start(database);
     try {
         await a.command('grant', true);
+        await a.client.prepare(input());
         const results = await Promise.all([a.client.dispatch(input(), admission(input())), b.client.dispatch(input(2), admission(input(2)))]);
         assert.equal(results[0].value.result.text, results[1].value.result.text);
         assert.equal((await a.command('inspect')).effects, 1);
@@ -159,4 +161,55 @@ test('pinned SDK error reconstruction preserves namespaced URL metadata and drop
     const error = McpError.fromError(-32042, 'fixture', { serverKey: 'dropped', elicitations: [item] });
     assert.deepEqual(Object.keys(error.data), ['elicitations']);
     assert.deepEqual(error.data.elicitations[0]._meta[CONTROLLED_CORRELATION_META], item._meta[CONTROLLED_CORRELATION_META]);
+});
+
+test('status cannot manufacture a missing operation and dispatch cannot bypass no-effect preparation', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'controlled-unknown-'));
+    const f = await start(join(dir, 'server.sqlite'));
+    try {
+        await f.command('grant', true);
+        await assert.rejects(f.client.authorizationStatus(input()), error => error.code === 'request');
+        const client = f.createClient();
+        await assert.rejects(client.dispatch(input(), admission(input())), error => error.code === 'request');
+        assert.equal((await f.command('inspect')).effects, 0);
+    } finally { await f.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('a lost URL-required response remains replayable after restart even when the grant becomes valid', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'controlled-sticky-'));
+    const database = join(dir, 'server.sqlite');
+    let f = await start(database);
+    try {
+        const original = await f.client.prepare(input());
+        let first; original.normalizeWith(data => { first = JSON.stringify(data.elicitations); });
+        await f.close(); f = await start(database); await f.command('grant', true);
+        const recovered = await f.client.prepare(input());
+        assert.equal(recovered.kind, 'url_required');
+        recovered.normalizeWith(data => assert.equal(JSON.stringify(data.elicitations) === first, true));
+        assert.equal((await f.command('inspect')).effects, 0);
+    } finally { await f.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('refused and stale generations cannot mutate after grant restoration; a fresh generation retains one global result', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'controlled-generation-'));
+    const f = await start(join(dir, 'server.sqlite'));
+    try {
+        await f.client.prepare(input());
+        assert.equal((await f.client.dispatch(input(), admission(input()))).kind, 'url_required');
+        await f.command('grant', true);
+        assert.equal((await f.client.dispatch(input(), admission(input()))).kind, 'url_required');
+        assert.equal((await f.command('inspect')).effects, 0);
+        assert.equal((await f.client.prepare(input(2))).kind, 'url_required');
+        for (const method of ['prepare', 'authorizationStatus']) {
+            const old = f.createClient();
+            await assert.rejects(old[method](input()), error => error.code === 'request');
+        }
+        const old = f.createClient();
+        await assert.rejects(old.dispatch(input(), admission(input())), error => error.code === 'request');
+        assert.equal((await f.command('inspect')).effects, 0);
+        const actual = await f.client.dispatch(input(2), admission(input(2)));
+        assert.equal(actual.value.result.text, 'effect_done');
+        await f.client.dispatch(input(3), admission(input(3)));
+        assert.equal((await f.command('inspect')).effects, 1);
+    } finally { await f.close(); await rm(dir, { recursive: true, force: true }); }
 });

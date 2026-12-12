@@ -12,8 +12,10 @@ async function fixture(options = {}) {
     let lists = 0;
     const methods = [];
     let declined;
+    const capability = { ...CONTROLLED_SERVER_CONTRACT };
+    if (options.omitCapability) delete capability[options.omitCapability];
     const server = new Server({ name: 'controlled-fixture', version: '1' }, { capabilities: {
-        tools: {}, experimental: options.unsupported ? {} : { [CONTROLLED_SERVER_CAPABILITY]: CONTROLLED_SERVER_CONTRACT },
+        tools: {}, experimental: options.unsupported ? {} : { [CONTROLLED_SERVER_CAPABILITY]: capability },
     } });
     if (options.protocol) {
         const initialize = server._oninitialize.bind(server);
@@ -123,4 +125,16 @@ test('unadvertised form elicitation cannot obtain acceptance', async () => {
     const f = await fixture({ form: true });
     try { await f.client.discover(); assert.ok(f.declined().rejected || f.declined().action === 'decline'); }
     finally { await f.close(); }
+});
+
+for (const name of ['challengeReplay', 'generationFencing']) test(`rejects a server without ${name} before discovery`, async () => {
+    const f = await fixture({ omitCapability: name });
+    try { await assert.rejects(f.client.discover(), error => error.code === 'capability'); assert.equal(f.lists(), 0); }
+    finally { await f.close(); }
+});
+
+test('internal prepare/status/dispatch methods cannot be selected as agent-facing declarations', () => {
+    for (const name of ['pilotswarm_prepare', 'pilotswarm_authorization_status', 'pilotswarm_dispatch']) {
+        assert.throws(() => new ControlledMcpClient({ serverKey: 'fixture', endpoint: 'https://example.test/mcp', tools: [name] }), error => error.code === 'configuration');
+    }
 });
