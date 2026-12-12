@@ -26,7 +26,7 @@ test('revision/correlation checks reject stale writes, deadline changes, lost ch
     const ctx = context(), first = operationRecord(); persistOwnerRecord(ctx, first, null, first.sessionId);
     const consented = { ...first, revision: 2, requirements: first.requirements.map(item => ({ ...item, consent: true })) };
     persistOwnerRecord(ctx, consented, 1, first.sessionId);
-    for (const next of [first, { ...consented, revision: 3, deadlineMs: consented.deadlineMs + 1 }, { ...consented, revision: 3, sdkRequestId: 'other' }, { ...first, revision: 3 }]) invalid(() => persistOwnerRecord(ctx, next, next.revision - 1, first.sessionId));
+    for (const next of [first, { ...consented, revision: 3, deadlineMs: consented.deadlineMs + 1 }, { ...consented, revision: 3, sdkRequestId: 'other' }, { ...consented, revision: 3, serverIdentityDigest: 'e'.repeat(64) }, { ...first, revision: 3 }]) invalid(() => persistOwnerRecord(ctx, next, next.revision - 1, first.sessionId));
     assert.deepEqual(readCurrentOwnerRecord(ctx), consented);
 });
 test('one unresolved operation per owner prevents capacity rejection from leaving an orphan', () => {

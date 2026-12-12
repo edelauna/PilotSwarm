@@ -180,7 +180,7 @@ export class ControlledMcpClient {
             if (typeof value.state !== 'string' || !states.includes(value.state)) throw new ControlledServerError('request');
             return new EphemeralControlledResult(value);
         } catch (error) {
-            if (method !== 'resolve' && error instanceof McpError && error.code === -32042) {
+            if (error instanceof McpError && error.code === -32042) {
                 // SDK 1.29.0 keeps elicitation items but discards other top-level -32042 data.
                 // MCP URL params support namespaced _meta; fence every item before reconstructing context.
                 try {

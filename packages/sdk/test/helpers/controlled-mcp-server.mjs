@@ -18,14 +18,18 @@ const calls = [];
 let crashAfterEffect = false;
 let crashBeforeCommit = false;
 let replyMode;
+let acceptedCredential = 'Bearer fixture-only';
+let resultText = 'effect_done';
+let challengeSecret = 'URL_SECRET';
+let replyDelayMs = 0;
 const httpMethods = [];
 function canonical(value) { return JSON.stringify(value, (_key, item) => item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item); }
 function fact(key) { return db.prepare('SELECT value FROM facts WHERE key=?').get(key).value; }
 function reply(a, extra) { return { serverKey: a.serverKey, operationId: a.operationId, generation: a.generation, ...extra }; }
 function required(a) {
     return new McpError(-32042, 'authorization_required', reply(a, { elicitations: [
-        { mode: 'url', message: 'Authorize protected write', _meta: { [CONTROLLED_CORRELATION_META]: reply(a, {}) }, elicitationId: 'auth-1', url: `https://auth.example.test/one?secret=URL_SECRET&op=${a.operationId}&gen=${a.generation}` },
-        { mode: 'url', message: 'Authorize protected write', _meta: { [CONTROLLED_CORRELATION_META]: reply(a, {}) }, elicitationId: 'auth-2', url: `https://auth.example.test/two?secret=URL_SECRET&op=${a.operationId}&gen=${a.generation}` },
+        { mode: 'url', message: 'Authorize protected write', _meta: { [CONTROLLED_CORRELATION_META]: reply(a, {}) }, elicitationId: 'auth-1', url: `https://auth.example.test/one?secret=${encodeURIComponent(challengeSecret)}&op=${a.operationId}&gen=${a.generation}` },
+        { mode: 'url', message: 'Authorize protected write', _meta: { [CONTROLLED_CORRELATION_META]: reply(a, {}) }, elicitationId: 'auth-2', url: `https://auth.example.test/two?secret=${encodeURIComponent(challengeSecret)}&op=${a.operationId}&gen=${a.generation}` },
     ] }));
 }
 function perform(name, a) {
@@ -77,7 +81,7 @@ function perform(name, a) {
             db.exec('COMMIT'); needsUrl = true;
         } else {
             db.prepare("UPDATE facts SET value=value+1 WHERE key='effects'").run();
-            db.prepare('UPDATE operations SET result=? WHERE id=?').run(JSON.stringify({ text: 'effect_done' }), a.operationId);
+            db.prepare('UPDATE operations SET result=? WHERE id=?').run(JSON.stringify({ text: resultText }), a.operationId);
             if (crashBeforeCommit) process.exit(92);
             db.exec('COMMIT');
         }
@@ -87,10 +91,10 @@ function perform(name, a) {
     }
     if (needsUrl) throw required(a);
     if (crashAfterEffect) process.exit(91);
-    return reply(a, { state: 'completed', result: { text: 'effect_done' } });
+    return reply(a, { state: 'completed', result: { text: resultText } });
 }
 const http = createServer(async (req, res) => {
-    if (req.headers.authorization !== 'Bearer fixture-only') { res.writeHead(401); res.end(); return; }
+    if (req.headers.authorization !== acceptedCredential) { res.writeHead(401); res.end(); return; }
     let body;
     if (req.method === 'POST') {
         const chunks = []; for await (const chunk of req) chunks.push(chunk);
@@ -109,6 +113,7 @@ const http = createServer(async (req, res) => {
         server.setRequestHandler(CallToolRequestSchema, async request => {
             if (request.params.name === 'protected_write') throw new McpError(-32602, 'controlled_adapter_required');
             let value;
+            if (replyMode === 'unexpectedChallenge' && [CONTROLLED_METHODS.status, CONTROLLED_METHODS.resolve].includes(request.params.name)) throw required(request.params.arguments);
             try { value = perform(request.params.name, request.params.arguments); }
             catch (error) {
                 if (error instanceof McpError && error.code === -32042) {
@@ -124,6 +129,7 @@ const http = createServer(async (req, res) => {
             if (replyMode === 'staleGeneration') value.generation--;
             if (replyMode === 'unknownState') value.state = 'invented';
             if (replyMode === 'oversize') value.padding = 'x'.repeat(17_000);
+            if (replyDelayMs) await new Promise(resolve => setTimeout(resolve, replyDelayMs));
             const content = [{ type: 'text', text: replyMode === 'invalidJson' ? 'not-json SECRET_BODY' : JSON.stringify(value) }];
             if (replyMode === 'multiContent') content.push({ type: 'text', text: 'SECRET_BODY' });
             return { content };
@@ -139,6 +145,10 @@ process.on('message', message => {
     if (message.command === 'grant') db.prepare("UPDATE facts SET value=? WHERE key='grant'").run(message.value ? 1 : 0);
     if (message.command === 'crashAfterEffect') crashAfterEffect = true;
     if (message.command === 'crashBeforeCommit') crashBeforeCommit = true;
+    if (message.command === 'credential') acceptedCredential = message.value;
+    if (message.command === 'resultText') resultText = message.value;
+    if (message.command === 'challengeSecret') challengeSecret = message.value;
+    if (message.command === 'replyDelayMs') replyDelayMs = message.value;
     if (message.command === 'replyMode') replyMode = message.value;
     process.send({ id: message.id, effects: fact('effects'), calls: [...calls], httpMethods: [...httpMethods] });
 });

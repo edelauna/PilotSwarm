@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { UrlElicitationKeyring } from '../../dist/url-elicitation/secrets.js';
 import { AuthorizationUrlPolicy } from '../../dist/url-elicitation/url-policy.js';
-import { extractRedactionMaterial, extendRedactionManifest, ResultRedactionFilter, RedactionMaterial } from '../../dist/url-elicitation/result-redaction.js';
+import { extractConnectionRedactionMaterial, extractRedactionMaterial, extendRedactionManifest, ResultRedactionFilter, RedactionMaterial } from '../../dist/url-elicitation/result-redaction.js';
 import { WITHHELD_COMPLETED_RESULT as withheld } from '../../dist/url-elicitation/outcome-safety.js';
 const binding = { sessionId: 'session', operationId: 'a'.repeat(64), serverKey: 'fixture' };
 const root = Buffer.alloc(32, 17).toString('base64'), next = Buffer.alloc(32, 18).toString('base64');
@@ -74,4 +74,11 @@ test('preserves literal-plus decoding, raw query/fragment bytes and HTTP credent
     for (const value of ['Zq9+Kp7=', "Zq'Kp%41", "Fg'Kp%41", 'ghp_SECRET', 'PROXY_SECRET', 'COOKIE_QUOTED', 'TRIMMED_SECRET']) assert.equal(await f.sanitize(`prefix${value}suffix`), withheld);
     const oversized = manifest(['x'.repeat(4097)]);
     assert.equal(oversized.withholdAll, false); assert.equal(oversized.markers.length, 0);
+});
+
+test('private MCP endpoint credentials are fingerprinted without applying browser URL host restrictions', async () => {
+    const material = extractConnectionRedactionMaterial('https://127.0.0.1/PRIVATE_PATH?api_key=ENDPOINT_SECRET&token=Zq9+Kp7%3D&gen=1', {});
+    const f = filter(extendRedactionManifest(binding, null, material, keys));
+    for (const value of ['PRIVATE_PATH', 'ENDPOINT_SECRET', 'Zq9+Kp7=', '1']) assert.equal(await f.sanitize(value), withheld);
+    for (const bad of ['http://host/path', 'https://user:pass@host/path', 'https://host/path#secret']) assert.throws(() => extractConnectionRedactionMaterial(bad, {}), /redaction_connection_configuration/);
 });

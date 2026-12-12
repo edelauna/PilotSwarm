@@ -20,6 +20,7 @@ export interface UrlOperationRecord {
     generation: number;
     argumentsDigest: string;
     configurationDigest: string;
+    serverIdentityDigest: string;
     declarationHash: string;
     turnKey: string;
     sdkSessionId: string;
@@ -59,12 +60,12 @@ const same = (left: unknown, right: unknown): boolean => {
 };
 const phases: OperationPhase[] = ['open', 'dispatching', 'effect_unknown', 'outcome-recorded', 'delivering', 'delivered', 'delivery_unknown', 'closed'];
 function validate(value: unknown): asserts value is UrlOperationRecord {
-    object(value, ['version', 'revision', 'sessionId', 'operationId', 'serverKey', 'tool', 'owner', 'generation', 'argumentsDigest', 'configurationDigest', 'declarationHash',
-        'turnKey', 'sdkSessionId', 'sdkRequestId', 'toolCallId', 'checkpoint', 'createdAtMs', 'deadlineMs', 'phase', 'authorizationRequired', 'requirements'],
+    object(value, ['version', 'revision', 'sessionId', 'operationId', 'serverKey', 'tool', 'owner', 'generation', 'argumentsDigest', 'configurationDigest', 'serverIdentityDigest', 'declarationHash',
+       'turnKey', 'sdkSessionId', 'sdkRequestId', 'toolCallId', 'checkpoint', 'createdAtMs', 'deadlineMs', 'phase', 'authorizationRequired', 'requirements'],
     ['dispatchStartedAtMs', 'effectResolution', 'authorizationEnd', 'closedBy', 'outcome', 'deliveryEvidence']);
     if (value.version !== 1 || !integer(value.revision) || value.revision < 1 || !identifier(value.sessionId) ||
         !hex(value.operationId) || !token(value.serverKey) || !token(value.tool) || !integer(value.generation) || value.generation < 1 ||
-        !hex(value.argumentsDigest) || !hex(value.configurationDigest) || !hex(value.declarationHash) ||
+        !hex(value.argumentsDigest) || !hex(value.configurationDigest) || !hex(value.serverIdentityDigest) || !hex(value.declarationHash) ||
         ![value.turnKey, value.sdkSessionId, value.sdkRequestId, value.toolCallId].every(identifier) ||
         !integer(value.createdAtMs) || !integer(value.deadlineMs) || value.deadlineMs <= value.createdAtMs || value.deadlineMs - value.createdAtMs > MAX_AUTHORIZATION_TTL_MS ||
         !phases.includes(value.phase) || typeof value.authorizationRequired !== 'boolean') throw new Error();
@@ -150,7 +151,7 @@ export function readOwnerRecord(ctx: Pick<OwnerRecordContext, 'getValue'>, opera
 export function isUnresolved(record: UrlOperationRecord): boolean {
     return record.phase === 'closed' ? record.dispatchStartedAtMs !== undefined && !record.effectResolution : record.phase !== 'delivered';
 }
-const immutable: Array<keyof UrlOperationRecord> = ['version', 'sessionId', 'operationId', 'serverKey', 'tool', 'owner', 'argumentsDigest', 'configurationDigest', 'declarationHash',
+const immutable: Array<keyof UrlOperationRecord> = ['version', 'sessionId', 'operationId', 'serverKey', 'tool', 'owner', 'argumentsDigest', 'configurationDigest', 'serverIdentityDigest', 'declarationHash',
     'turnKey', 'sdkSessionId', 'sdkRequestId', 'toolCallId', 'checkpoint', 'createdAtMs', 'deadlineMs'];
 const transitions: Record<OperationPhase, OperationPhase[]> = {
     open: ['open', 'dispatching', 'effect_unknown', 'outcome-recorded', 'closed'],
