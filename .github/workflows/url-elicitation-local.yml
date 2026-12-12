@@ -45,5 +45,4 @@ jobs:
       - name: Real CLI scripted worker and event admission
         run: >-
           npm exec --workspace=pilotswarm-sdk -- vitest run
-          test/local/scripted-harness.test.js
-          test/local/url-elicitation-event-admission.test.js
+          --config vitest.url-elicitation.config.js
