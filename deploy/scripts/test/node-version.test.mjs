@@ -32,6 +32,7 @@ test("workspace manifests and the lockfile require patched Node releases", () =>
 test("every setup-node step pins the patched LTS instead of a cached major", () => {
   let checked = 0;
   let node26Jobs = 0;
+  let elicitationJobs = 0;
   for (const file of readdirSync(new URL(".github/workflows/", root))) {
     if (!/\.ya?ml$/.test(file)) continue;
     const source = read(`.github/workflows/${file}`);
@@ -41,10 +42,12 @@ test("every setup-node step pins the patched LTS instead of a cached major", () 
     assert.equal(versions.length, setups.length, `${file}: every setup needs an explicit version`);
     for (const [, version] of versions) {
       if (file === "pr-checks.yml" && version === node26Version) node26Jobs++;
+      else if (file === "url-elicitation-local.yml" && version === "26.13.1") elicitationJobs++;
       else assert.equal(version, nodeVersion, file);
       checked++;
     }
   }
+  assert.equal(elicitationJobs, 1, "URL elicitation real CLI contracts pin the locally qualified Node 26.13.1");
   assert.ok(checked > 0, "expected setup-node steps");
   assert.equal(node26Jobs, 1, `pr-checks.yml: one job runs the workflow script tests on Node ${node26Version}`);
 });
