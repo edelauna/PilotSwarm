@@ -86,7 +86,7 @@ export class UrlElicitationKeyring {
         } catch { throw new UrlSecretError('secret_configuration'); }
         Object.freeze(this);
     }
-    private derive(id: string, purpose: 'encryption' | 'arguments' | 'configuration'): Buffer {
+    private derive(id: string, purpose: 'encryption' | 'arguments' | 'configuration' | 'redaction'): Buffer {
         const root = this.#keys.get(id);
         if (!root) throw new UrlSecretError('secret_unavailable');
         return Buffer.from(hkdfSync('sha256', root, 'pilotswarm/url-elicitation/v1', purpose, 32));
@@ -114,6 +114,14 @@ export class UrlElicitationKeyring {
             return Buffer.concat([decipher.update(base64(sealed.ciphertext)), decipher.final()]).toString('utf8');
         } catch { throw new UrlSecretError('secret_unavailable'); }
     }
+    /** Internal result-filter boundary; the returned closure never exposes root or derived key bytes. */
+    redactionHasher(binding: { sessionId: string; operationId: string; serverKey: string }, keyId: string = this.#activeKeyId): (bytes: Uint8Array) => string {
+        validateSecretKey({ ...binding, generation: 1, elicitationId: 'redaction' });
+        const key = this.derive(keyId, 'redaction');
+        const prefix = JSON.stringify(['pilotswarm/redaction/v1', binding.sessionId, binding.operationId, binding.serverKey]);
+        return bytes => createHmac('sha256', key).update(prefix).update(bytes).digest('hex');
+    }
+    redactionKeyId(): string { return this.#activeKeyId; }
     argumentsDigest(binding: ArgumentBinding, args: Record<string, unknown>): string {
         return this.digest(this.#activeKeyId, binding, args);
     }
