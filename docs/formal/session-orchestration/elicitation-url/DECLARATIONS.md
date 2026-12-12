@@ -1,0 +1,19 @@
+# Controlled external tool declarations
+
+`ControlledToolDeclarations` turns a qualified controlled-server snapshot into SDK tools with no handlers. It copies model-facing title, description and input schema as untrusted declaration data, pins the server schema hash and a canonical wire hash, and never copies permission-skip or idempotent-replay hints. Stable provider-safe aliases identify the logical server/tool; permissions use the original MCP server namespace and tool name instead of those aliases.
+
+Every server input requires an original source ID and revision, including base and agent configuration sources. The bounded manifest retains that identity across restart. A different package or revision cannot borrow a same-name declaration. Configuration-derived source revisions must change with their configuration and must use a keyed digest if private connection data contributes; do not publish a plain hash of headers or credentials.
+
+The permission adapter runs the caller's current source/owner/agent/MCP-filter check before and after the composed original MCP policy. Compatible remembered MCP approvals become approve-once, preserving attributed decision context. URL-only permanent/domain approvals, filesystem-only directory approvals and approvals scoped to another MCP server/tool are rejected. Denials and no-result keep their meaning. Disabled and unrelated paths preserve the original handler and request/result objects.
+
+A private binding map, exact declaration hashes, collision checks and handler-absence checks protect composition. Each layer must call `preserveHandlerAbsence` before wrapping a tool; controlled definitions return as fresh pinned copies. Restore original declarations from the saved manifest while the original call remains pending. Discovery changes fail closed; errors never register a direct native MCP fallback.
+
+## Verification and integration boundary
+
+The pinned real SDK/CLI tests observed a pending external request after the original MCP policy, denied admission under original policy rejection, preserved the original request and tool-call IDs across client stop/resume with `continuePendingWork`, and asked the policy again for a second controlled call despite its remembered-approval response. Those calls applied no protected server effect and required no prompt nudge or whole-turn replay.
+
+Unit coverage checks source replacement/revision, all compatible approval variants and incompatible families, attribution, denial/revocation, collisions and internal-method refusal, schema changes, malformed manifests, untrusted descriptions, inherited/added handler rejection, JSON key-order changes, five composition layers and disabled legacy identity.
+
+These are component helpers outside the deployed orchestration graph. U13 owns actual session-manager assembly and all five resume sites, an outermost permission adapter after Workflow overrides, native controlled-server removal, stable private source/agent context, current grants before dispatch, and translation of available/excluded/wildcard filters under the original MCP category. A custom-tool wildcard must not widen the original MCP grant. The existing static Workflow source-revision exception must remain intact. U07b/U07c own blob-backed pending-call suspension, Stop and typed result delivery; this file does not claim those are integrated.
+
+The final U07a run passed SDK build/lint, 110 affected unit assertions and the exact feature selector (56 integration cases in eight files, 109.53 seconds). Claude's followup verdict was **PROCEED** after source pinning, scoped approval conversion and collision fixes; the final URL-domain approval consistency fix has a regression case. The reviewer read the logs and did not start the tests. Actual production-manager activation remains U13 work.

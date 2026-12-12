@@ -32,6 +32,7 @@ export interface ControlledDeclarationSnapshot {
     readonly tools: readonly Tool[];
 }
 const MAX_TOOLS = 64;
+export function controlledToolSnapshotHash(tools: readonly Tool[]): string { return createHash('sha256').update(canonical(tools)).digest('hex'); }
 /** Bound bytes before JSON/SSE parsing, including chunked and compressed responses. */
 function fetchWithBudget(budgetMs: () => number): typeof globalThis.fetch {
 return async (input, init) => {
@@ -119,7 +120,7 @@ export class ControlledMcpClient {
             const names = new Set(result.tools.map(tool => tool.name));
             if (names.size !== result.tools.length || this.config.tools.some(name => !names.has(name))) throw new ControlledServerError('discovery');
             const tools = this.config.tools.map(name => result.tools.find(tool => tool.name === name)!);
-            const schemaHash = createHash('sha256').update(canonical(tools)).digest('hex');
+            const schemaHash = controlledToolSnapshotHash(tools);
             this.snapshot = { serverKey: this.config.serverKey, protocol: URL_ELICITATION_PROTOCOL, schemaHash, tools: structuredClone(tools) };
             return structuredClone(this.snapshot);
         } catch (error) {
