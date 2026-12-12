@@ -1,3 +1,4 @@
+import { urlResultRedactionMigration } from './migrations/url-result-redaction-0107.js';
 import { urlElicitationSecretsMigration } from './migrations/url-elicitation-secrets-0106.js';
 import { baseAgentV2Migration } from "./migrations/base-agent-v2-0079.js";
 /**
@@ -452,6 +453,7 @@ export function CMS_MIGRATIONS(schema: string): MigrationEntry[] {
         { version: "0104", name: "workflow_rerun", steps: workflowRerunMigration(schema) },
         { version: "0105", name: "session_catalog_perf_and_event_notify", sql: catalogAndEventWakeMigration(schema) },
         { version: "0106", name: "url_elicitation_secrets", sql: urlElicitationSecretsMigration(schema) },
+        { version: "0107", name: "url_result_redaction", sql: urlResultRedactionMigration(schema) },
     ];
 }
 

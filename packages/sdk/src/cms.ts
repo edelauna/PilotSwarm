@@ -1,3 +1,4 @@
+import { ResultRedactionStore } from './url-elicitation/redaction-store.js';
 import { UrlElicitationSecretStore } from './url-elicitation/secret-store.js';
 import { normalizeCapabilityState, type CapabilityState } from "./capability-catalog.js";
 import { childBudgetCountSql, childBudgetWords } from "./child-budget.js";
@@ -1018,6 +1019,7 @@ export interface SessionCatalog {
     readonly motds?: MotdStore;
     /** Internal encrypted authorization URL store; never exposed through generic transports. */
     readonly urlElicitationSecrets?: UrlElicitationSecretStore;
+    readonly urlResultRedactions?: ResultRedactionStore;
 
     /** Per-slot canvas cache (migration 0045); optional so test doubles need not implement it. */
     upsertSessionCanvas?(sessionId: string, slot: number, name: string | null, latestRev: number, sizeBytes: number | null): Promise<void>;
@@ -1722,6 +1724,7 @@ export class PgSessionCatalog implements SessionCatalog {
     readonly features: FeatureStore;
     readonly motds: MotdStore;
     readonly urlElicitationSecrets: UrlElicitationSecretStore;
+    readonly urlResultRedactions: ResultRedactionStore;
     /** Connection settings of the pool, without pool-only fields: reused for the turn-control LISTEN client. */
     private listenConfig: Record<string, unknown> | null = null;
 
@@ -1732,6 +1735,7 @@ export class PgSessionCatalog implements SessionCatalog {
         this.features = new FeatureStore(pool, schema);
         this.motds = new MotdStore(pool, schema);
         this.urlElicitationSecrets = new UrlElicitationSecretStore(pool, schema);
+        this.urlResultRedactions = new ResultRedactionStore(pool, schema);
     }
 
     /**

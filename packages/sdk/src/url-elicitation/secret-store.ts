@@ -1,4 +1,5 @@
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
+import { boundedPrivateCmsQuery } from './private-cms-query.js';
 import { UrlElicitationKeyring, UrlSecretError, validateSecretIdentity, validateSecretKey, validateSealedUrl,
     type SecretIdentity, type SecretKey, type StoredUrlSecret } from './secrets.js';
 import { SecretChallenge } from './normalization.js';
@@ -9,39 +10,9 @@ export class UrlElicitationSecretStore {
     readonly #pool: Pool;
     readonly #schema: string;
     constructor(pool: Pool, schema: string) { this.#pool = pool; this.#schema = `"${schema.replace(/"/g, '""')}"`; }
-    private async query(text: string, values: unknown[]): Promise<{ rows: Array<{ value: unknown }> }> {
-        let expired = false;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let client: PoolClient;
-        try {
-            client = await Promise.race([
-                this.#pool.connect().then(connection => {
-                    if (expired) { connection.release(); throw new Error('secret_connection_deadline'); }
-                    return connection;
-                }),
-                new Promise<never>((_, reject) => {
-                    timer = setTimeout(() => { expired = true; reject(new Error('secret_connection_deadline')); }, 5_000);
-                }),
-            ]);
-        } finally { if (timer) clearTimeout(timer); }
-        const bounded = (sql: string, parameters: unknown[] = []) => {
-            const query = { text: sql, values: parameters, query_timeout: 6_000 };
-            return client.query(query);
-        };
-        try {
-            await bounded("BEGIN; SET LOCAL statement_timeout = '5s'; SET LOCAL lock_timeout = '5s'");
-            const result = await bounded(text, values);
-            await bounded('COMMIT');
-            client.release(); return result;
-        } catch (error) {
-            // Destroy the socket to roll back abandoned writes; do not leave a query queued after its deadline.
-            client.release(error instanceof Error ? error : new Error('secret_query_failure'));
-            throw error;
-        }
-    }
     private async call(method: 'put' | 'get' | 'close' | 'sweep', args: unknown[]): Promise<unknown> {
         try {
-            const result = await this.query(`SELECT ${this.#schema}.cms_url_secret_${method}(${args.map((_, i) => `$${i + 1}`).join(',')}) AS value`, args);
+            const result = await boundedPrivateCmsQuery(this.#pool, `SELECT ${this.#schema}.cms_url_secret_${method}(${args.map((_, i) => `$${i + 1}`).join(',')}) AS value`, args);
             return result.rows[0]?.value;
         } catch (error) {
             if (error instanceof Error && error.message === 'URL_SECRET_CONFLICT') throw new UrlSecretError('secret_conflict');
