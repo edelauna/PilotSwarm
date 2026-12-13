@@ -8,7 +8,7 @@
 ## Run
 
 - Install the repository dependencies with `npm ci`.
-- Run from the repository root with Node 24.22.1 or later:
+- Run from the repository root with Node `^24.22.1 || >=26.12.1`, matching the repository engines range:
 
 ```bash
 node --test spikes/user-controlled-elicitation/spike.test.mjs
@@ -27,7 +27,7 @@ node --test packages/sdk/test/unit/user-controlled-elicitation-spike.test.mjs
 - `mock-mcp.mjs`: a real MCP HTTP transport exposes the read-only `read_report` tool.
 - `client.mjs`: an owned child process holds the SQLite client. Process exit releases its native handles.
 - `harness.mjs`: the parent owns the mock server and tracks the client and worker processes. It owns no SQLite provider or Runtime.
-- `spike.test.mjs`: six readable scenarios drive the same orchestration through public Duroxide APIs.
+- `spike.test.mjs`: readable scenarios drive the same orchestration through public Duroxide APIs.
 
 ## What happens
 
@@ -39,7 +39,7 @@ node --test packages/sdk/test/unit/user-controlled-elicitation-spike.test.mjs
 - The test driver simulates the external site with `completeExternalStep()` on the mock fixture.
 - The user answer is a separate `retry` queue message. It does not change the mock server's authorization state.
 - The replacement activity receives that answer and retries the original read-only tool.
-- The session returns its answer and tool result, or a local timeout/cancellation result.
+- The session returns its answer and tool result, a bounded error code, or a local timeout/cancellation result.
 
 ## Tests and evidence
 
@@ -51,24 +51,30 @@ node --test packages/sdk/test/unit/user-controlled-elicitation-spike.test.mjs
 - **Offline expiry:** restart after the original deadline with a late answer. The session times out without extending the deadline.
 - **Cancellation:** Cancel ends the local wait without another tool call.
 - **Still not ready:** Retry without the simulated external authorization returns `still-needs-user`.
-- **Data boundary:** inspect the durable history and KV values for the mock URL/token. Neither may appear.
+- **Invalid answers:** wrong interaction IDs, unknown actions, malformed JSON, and null payloads are ignored without resuming or extending the deadline.
+- **Failures:** initial/resume MCP failures and malformed/rejected URLs produce bounded terminal error results and an error status.
+- **Data boundary:** every scenario checks observed waiting/terminal status, history, KV values, captured child stderr, and owned SQLite/WAL files for fixture markers.
+- The waiting projection is checked as well as the final status. A later status update cannot hide an earlier observed URL leak.
+- These checks detect the fixture markers and URL prefix. They are not a general secret-detection system.
 
-## Local validation
+## Validation
 
-- The six spike scenarios passed through the normal unit-test entry point.
-- All 3,308 SDK unit tests passed on Node 26.13.1.
-- The repository build, lint, whitespace check, and indexed privacy check passed.
-- A full run on Node 26.15.0 had one failure in the existing workflow stderr-tail test. That file is unchanged.
-- Fork CI results are separate from these local results.
+- Run the commands above to reproduce the assertions. The normal SDK unit-test jobs include the spike on Linux and Windows.
+- The [PR checks](https://github.com/edelauna/PilotSwarm/pull/61/checks) record CI results for each commit.
+- Install from the repository root. This repository-only spike uses the lockfile's workspace dependency installation; it is not a published package.
 
 ## Limits
 
 - This is a new isolated orchestration, `spike::user-controlled-elicitation` version `1.0.0`.
 - Each scenario uses a temporary SQLite file at `<system-temp>/simple-elicitation-<random>/session.db`.
 - The harness kills only its own children and waits for their exit before deleting the temporary database. This also releases Windows file locks.
-- The driver uses privileged in-process queue access. Owner authentication and HTTP admission are not implemented here.
-- Retry and Cancel are the only answer values. This spike does not collect form data.
+- The driver uses privileged local queue access. Owner/actor authentication, revisions, MCP elicitation-ID binding, and HTTP admission are not implemented here.
+- Retry and Cancel are the only answer values. The interaction ID is the orchestration instance ID, and each run accepts only one answer.
+- The mock emits one URL and the read-only tool takes empty arguments. Multiple elicitations and preservation of arbitrary tool arguments are not tested.
+- The loopback MCP endpoint is an activity input and appears in history. It contains no credentials; the external elicitation URL is discarded.
 - A repeated URL-required response ends this small scenario as `still-needs-user`. Creating the next production card is later work.
-- The mock tool is read-only. These tests make no exactly-once claim for external mutations or activity redelivery during execution.
+- The mock tool is read-only. Kills occur after the wait is committed, not during initial/resume activity execution.
+- An uncommitted activity can run again after a crash. These tests make no exactly-once claim for external mutations.
+- Exact deadline ties, queued prompts, missing-link UI, unauthorized requests, and live callback recovery remain untested.
 - No UI, URL registry, host-policy configuration, production session integration, Copilot continuation, or live `elicitation/create` callback recovery is implemented.
 - The design note in the PR body describes the proposed feature. This spike proves only the durable wait and resume behavior listed above.

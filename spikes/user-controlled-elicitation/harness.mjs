@@ -1,7 +1,8 @@
 // Local test driver. Workers own Runtimes; a separate client process owns SQLite handles.
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,18 +11,26 @@ import { startMockMcp } from './mock-mcp.mjs';
 import { NAME, VERSION, ANSWERS } from './orchestration.mjs';
 export const value = raw => typeof raw === 'string' ? JSON.parse(raw) : raw;
 
-export async function createHarness() {
+export async function createHarness(mockOptions = {}) {
     const directory = await mkdtemp(join(tmpdir(), 'simple-elicitation-'));
     const database = `sqlite:${join(directory, 'session.db')}`;
-    const mcp = await startMockMcp();
+    const mcp = await startMockMcp(mockOptions);
     const children = new Set();
     const activities = [];
+    const sessions = new Set();
+    const observations = [];
+    const stderr = [];
+    const assertNoSecrets = data => assert.doesNotMatch(
+        typeof data === 'string' ? data : JSON.stringify(data),
+        /MOCK_URL_ONLY|MOCK_ERROR_ONLY|https:\/\/auth\.example\.test/,
+    );
     async function startProcess(script, onMessage) {
         const child = fork(fileURLToPath(new URL(script, import.meta.url)), [database], {
-            execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+            execArgv: [], stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
         });
         children.add(child);
         child.on('message', onMessage);
+        child.stderr.on('data', chunk => stderr.push(chunk.toString()));
         await new Promise((resolve, reject) => {
             const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('child_start_timeout')); }, 10_000);
             child.once('error', error => { clearTimeout(timer); reject(error); });
@@ -63,16 +72,21 @@ export async function createHarness() {
         },
         async killWorker(child) {
             if (child.exitCode !== null || child.signalCode !== null) return;
-            const exited = once(child, 'exit'); child.kill('SIGKILL'); await exited;
+            const exited = once(child, 'close'); child.kill('SIGKILL'); await exited;
+        },
+        async beginSession(id, timeoutMs = 10_000) {
+            sessions.add(id);
+            await client.startOrchestrationVersioned(id, NAME, { serverUrl: mcp.url, timeoutMs }, VERSION);
         },
         async startSession(id, timeoutMs = 10_000) {
-            await client.startOrchestrationVersioned(id, NAME, { serverUrl: mcp.url, timeoutMs }, VERSION);
+            await this.beginSession(id, timeoutMs);
             return this.waiting(id);
         },
         async waiting(id) {
             const end = Date.now() + 10_000;
             while (Date.now() < end) {
                 const status = await client.getStatus(id);
+                observations.push(status);
                 const projection = status.customStatus ? JSON.parse(status.customStatus) : null;
                 if (projection?.phase === 'waiting') return projection;
                 if (status.status === 'Failed') throw new Error('orchestration_failed_before_wait');
@@ -85,14 +99,36 @@ export async function createHarness() {
         },
         async result(id) {
             const status = await client.waitForOrchestration(id, 15_000);
+            observations.push(status);
             if (status.status !== 'Completed') throw new Error(`unexpected_terminal_status:${status.status}`);
             return value(status.output);
         },
+        async assertPrivate() {
+            for (const id of sessions) {
+                const status = await client.getStatus(id);
+                const values = await client.getKvAllValues(id);
+                const executions = await client.listExecutions(id);
+                const histories = await Promise.all(executions.map(run => client.readExecutionHistory(id, run)));
+                assertNoSecrets({ status, values, histories });
+            }
+            // Include earlier waiting projections, not just the final overwritten custom status.
+            assertNoSecrets({ observations, stderr });
+        },
         async close() {
-            for (const child of children) await this.killWorker(child);
-            await mcp.close();
-            // All SQLite handles belonged to exited children, so Windows can now remove the database.
-            await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+            try { await this.assertPrivate(); }
+            finally {
+                for (const child of children) await this.killWorker(child);
+                try {
+                    assertNoSecrets(stderr);
+                    // Check owned SQLite/WAL files only after child exit releases Windows handles.
+                    for (const name of await readdir(directory)) {
+                        assertNoSecrets((await readFile(join(directory, name))).toString('utf8'));
+                    }
+                } finally {
+                    await mcp.close();
+                    await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+                }
+            }
         },
     };
 }

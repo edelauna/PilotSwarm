@@ -24,10 +24,6 @@ test('the session parks, frees the worker for another session, and resumes with 
             status: 'answered', answer: 'retry', deadline: waiting.deadline, result: 'Report ready.',
         });
         assert.equal(h.mcp.calls(), 2);
-        const values = await h.client.getKvAllValues('first-session');
-        const executions = await h.client.listExecutions('first-session');
-        const histories = await Promise.all(executions.map(id => h.client.readExecutionHistory('first-session', id)));
-        assert.doesNotMatch(JSON.stringify({ values, histories }), /MOCK_URL_ONLY|https:\/\/auth/);
     } finally { await h.close(); }
 });
 
@@ -103,5 +99,55 @@ test('Retry is a user instruction, not proof that the external step succeeded', 
             status: 'still-needs-user', answer: 'retry', deadline: waiting.deadline, result: null,
         });
         assert.equal(h.mcp.calls(), 2);
+    } finally { await h.close(); }
+});
+
+for (const [label, payload] of [
+    ['wrong interaction ID', JSON.stringify({ interactionId: 'other-session', action: 'retry' })],
+    ['unknown action', JSON.stringify({ interactionId: 'invalid-answer', action: 'complete' })],
+    ['malformed JSON', '{not-json'],
+    ['null payload', 'null'],
+]) test(`ignores ${label} without resuming or changing the deadline`, options, async () => {
+    const h = await createHarness();
+    try {
+        await h.startWorker();
+        const waiting = await h.startSession('invalid-answer');
+        await h.client.enqueueEvent('invalid-answer', 'user-answers', payload);
+        await h.answer('invalid-answer', 'cancel');
+        assert.deepEqual(await h.result('invalid-answer'), { status: 'cancelled', deadline: waiting.deadline });
+        assert.equal(h.mcp.calls(), 1);
+    } finally { await h.close(); }
+});
+
+for (const stage of ['initial', 'resume']) test(`${stage} MCP failure produces a bounded terminal error`, options, async () => {
+    const h = await createHarness({ failureAtCall: stage === 'initial' ? 1 : 2 });
+    try {
+        await h.startWorker();
+        let deadline;
+        if (stage === 'initial') await h.beginSession('error-session');
+        else {
+            deadline = (await h.startSession('error-session')).deadline;
+            await h.answer('error-session', 'retry');
+        }
+        const expected = { status: 'error', code: 'mcp_request_failed' };
+        if (stage === 'resume') Object.assign(expected, { answer: 'retry', deadline });
+        assert.deepEqual(await h.result('error-session'), expected);
+        const projection = JSON.parse((await h.client.getStatus('error-session')).customStatus);
+        assert.equal(projection.phase, 'error');
+        assert.equal(projection.code, 'mcp_request_failed');
+    } finally { await h.close(); }
+});
+
+for (const [url, code] of [
+    ['not a URL MOCK_URL_ONLY', 'invalid_url'],
+    ['https://other.example.test/start?marker=MOCK_URL_ONLY', 'url_rejected'],
+]) test(`rejects ${code} without persisting the URL`, options, async () => {
+    const h = await createHarness({ elicitationUrl: url });
+    try {
+        await h.startWorker();
+        await h.beginSession('invalid-url');
+        assert.deepEqual(await h.result('invalid-url'), { status: 'error', code });
+        assert.equal(JSON.parse((await h.client.getStatus('invalid-url')).customStatus).phase, 'error');
+        assert.equal(h.mcp.calls(), 1);
     } finally { await h.close(); }
 });

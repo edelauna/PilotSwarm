@@ -2,9 +2,9 @@
 import { createServer } from 'node:http';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { CallToolRequestSchema, ListToolsRequestSchema, UrlElicitationRequiredError } from '@modelcontextprotocol/sdk/types.js';
+import { CallToolRequestSchema, ListToolsRequestSchema, McpError, UrlElicitationRequiredError } from '@modelcontextprotocol/sdk/types.js';
 
-export async function startMockMcp() {
+export async function startMockMcp({ failureAtCall, elicitationUrl } = {}) {
     let authorized = false;
     let calls = 0;
     const connections = new Set();
@@ -17,9 +17,10 @@ export async function startMockMcp() {
         }));
         server.setRequestHandler(CallToolRequestSchema, async () => {
             calls++;
+            if (calls === failureAtCall) throw new McpError(-32603, 'MOCK_ERROR_ONLY https://auth.example.test/private');
             if (!authorized) throw new UrlElicitationRequiredError([{
                 mode: 'url', elicitationId: 'mock-external-step',
-                url: 'https://auth.example.test/start?token=MOCK_URL_ONLY',
+                url: elicitationUrl ?? 'https://auth.example.test/start?token=MOCK_URL_ONLY',
                 message: 'Complete the external step, then request Retry.',
             }]);
             return { content: [{ type: 'text', text: 'Report ready.' }] };
