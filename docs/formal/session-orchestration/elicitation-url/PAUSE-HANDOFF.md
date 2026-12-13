@@ -90,11 +90,11 @@ merged as part of the pause.
 | [#57](https://github.com/edelauna/PilotSwarm/pull/57) | Require durable filtering and transport identity at the controlled boundary | #56 | Open; checks green |
 | [#58](https://github.com/edelauna/PilotSwarm/pull/58) | Pin handlerless SDK declarations to original MCP source grants | #57 | Open; checks green |
 
-| Pause draft | U07b1 portable pending checkpoints plus this handoff | #58 | Draft; final review requests changes |
+| [#60](https://github.com/edelauna/PilotSwarm/pull/60) | U07b1 portable pending checkpoints plus this handoff | #58 | Draft; final review requests changes |
 
 The two lanes are:
 
-- Component lane: #15 → #16 → #34 → #37 → #38 → #39 → #40 → #43 → #44 → #45 → #46 → #48 → #50 → #51 → #54 → #56 → #57 → #58 → checkpoint draft.
+- Component lane: #15 → #16 → #34 → #37 → #38 → #39 → #40 → #43 → #44 → #45 → #46 → #48 → #50 → #51 → #54 → #56 → #57 → #58 → #60 (draft).
 - Spike lane: #16 → #35 → #36.
 
 The component tip does not include #35/#36. A future combined verification must
