@@ -42,7 +42,19 @@ jobs:
         run: cp .model_providers.example.json .model_providers.json
       - name: Controlled transport and generic-event boundaries
         run: node --test packages/sdk/test/unit/url-elicitation-*.test.mjs packages/sdk/test/unit/session-event-admission.test.mjs
+      - name: Start public blob emulator for cold checkpoint contracts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/url-azurite" --no-save --ignore-scripts azurite@3.38.0
+          "$RUNNER_TEMP/url-azurite/node_modules/.bin/azurite-blob" --silent --skipApiVersionCheck --disableTelemetry --blobHost 127.0.0.1 --blobPort 10000 --location "$RUNNER_TEMP/url-azurite-data" > "$RUNNER_TEMP/url-azurite.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/url-azurite.pid"
+          node --input-type=module -e 'for (let attempt = 0; ; attempt++) { try { await fetch("http://127.0.0.1:10000/devstoreaccount1"); break; } catch { if (attempt >= 100) throw new Error("blob_emulator_start_timeout"); await new Promise(resolve => setTimeout(resolve, 100)); } }'
       - name: Real CLI scripted worker and event admission
         run: >-
           npm exec --workspace=pilotswarm-sdk -- vitest run
           --config vitest.url-elicitation.config.js
+      - name: Stop owned blob emulator
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/url-azurite.pid"; then
+            kill "$(cat "$RUNNER_TEMP/url-azurite.pid")" || true
+          fi
