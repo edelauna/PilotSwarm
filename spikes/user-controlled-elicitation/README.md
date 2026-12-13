@@ -1,80 +1,47 @@
-# Spike: a user-controlled durable elicitation wait
+# User-controlled elicitation: durable-wait spike
 
-- This spike tests the durable part of the proposed user-controlled design.
-- It uses real Duroxide 0.2.4, SQLite, and the MCP SDK from the repository lockfile.
-- The MCP server is a local mock. No model, paid API, credentials, browser, or UI is required.
-- No production code, deployed orchestration, or earlier spike is changed.
+- This spike tests a wait after an MCP tool returns `-32042`.
+- That tool call has ended. Duroxide stores a separate wait for Retry, Cancel, or timeout.
+- This is not a production PilotSwarm/Copilot integration or a live callback recovery implementation.
 
 ## Run
 
-- Install the repository dependencies with `npm ci`.
-- Run from the repository root with Node `^24.22.1 || >=26.12.1`, matching the repository engines range:
+- Install the repository dependencies from the root with `npm ci`.
+- Use Node `^24.22.1 || >=26.12.1`, matching the repository engines range.
 
 ```bash
 node --test spikes/user-controlled-elicitation/spike.test.mjs
 ```
 
-- Normal SDK unit-test jobs also discover the small test entry point:
+- The normal SDK unit jobs run the same tests through their small test entry point.
+- CI results are available on [PR #61](https://github.com/edelauna/PilotSwarm/pull/61/checks).
 
-```bash
-node --test packages/sdk/test/unit/user-controlled-elicitation-spike.test.mjs
-```
+## Read the files
 
-## Read the code in this order
+- `orchestration.mjs`: call the tool, save the interaction and deadline, then race the answer queue against the timer.
+- `worker.mjs`: register the orchestration and short MCP activities. No activity waits for user input.
+- `mock-mcp.mjs`: provide a read-only tool that requires a simulated external step.
+- `harness.mjs`: start and stop owned processes, send answers, and check for fixture URL/error leaks.
+- `client.mjs`: keep SQLite client handles in a child process so cleanup also works on Windows.
+- `spike.test.mjs`: exercise the flow and worker restart through public Duroxide APIs.
 
-- `orchestration.mjs`: the session calls the tool, records its deadline, and waits for Retry, Cancel, or timeout.
-- `worker.mjs`: a child process registers the orchestration and short MCP activities. It has one activity slot and one orchestration slot.
-- `mock-mcp.mjs`: a real MCP HTTP transport exposes the read-only `read_report` tool.
-- `client.mjs`: an owned child process holds the SQLite client. Process exit releases its native handles.
-- `harness.mjs`: the parent owns the mock server and tracks the client and worker processes. It owns no SQLite provider or Runtime.
-- `spike.test.mjs`: readable scenarios drive the same orchestration through public Duroxide APIs.
+## Evidence
 
-## What happens
+- A waiting session releases both runtime slots. Another session can run.
+- A queued answer survives a worker SIGKILL and resumes on a replacement worker against the same SQLite file.
+- A restart preserves the deadline and does not repeat the first completed activity.
+- Cancel and timeout make no second MCP call. A late answer after offline expiry cannot bypass timeout.
+- Invalid and duplicate answers cannot create another continuation.
+- MCP/URL failures produce bounded error results and a terminal error status.
+- Every scenario checks observed status, history, KV values, stderr, and owned database files for known fixture markers.
 
-- The first tool call returns a standard URL-required error (`-32042`). That downstream call ends.
-- The activity returns only the destination hostname. It discards the full URL before returning to Duroxide.
-- The orchestration records an interaction and an absolute deadline, then exposes a waiting status.
-- `dequeueEvent` races `scheduleTimer`. The generator yields; no activity waits on a human or a worker-local callback.
-- A second session can use the same runtime while the first session waits.
-- The test driver simulates the external site with `completeExternalStep()` on the mock fixture.
-- The user answer is a separate `retry` queue message. It does not change the mock server's authorization state.
-- The replacement activity receives that answer and retries the original read-only tool.
-- The session returns its answer and tool result, a bounded error code, or a local timeout/cancellation result.
+## Boundaries
 
-## Tests and evidence
-
-- **Normal answer:** another session runs while the elicitation session waits. Retry then produces the report.
-- **Worker restart:** kill the worker with `SIGKILL`, enqueue Retry with no worker running, then start a replacement on the same SQLite file.
-- **Replay check:** the replacement runs only the resume activity. The first completed MCP activity is not called again.
-- **Duplicate answer:** two queued Retry messages produce only one resumed tool call.
-- **Timeout:** no answer produces `timed-out` without another MCP call.
-- **Offline expiry:** restart after the original deadline with a late answer. The session times out without extending the deadline.
-- **Cancellation:** Cancel ends the local wait without another tool call.
-- **Still not ready:** Retry without the simulated external authorization returns `still-needs-user`.
-- **Invalid answers:** wrong interaction IDs, unknown actions, malformed JSON, and null payloads are ignored without resuming or extending the deadline.
-- **Failures:** initial/resume MCP failures and malformed/rejected URLs produce bounded terminal error results and an error status.
-- **Data boundary:** every scenario checks observed waiting/terminal status, history, KV values, captured child stderr, and owned SQLite/WAL files for fixture markers.
-- The waiting projection is checked as well as the final status. A later status update cannot hide an earlier observed URL leak.
-- These checks detect the fixture markers and URL prefix. They are not a general secret-detection system.
-
-## Validation
-
-- Run the commands above to reproduce the assertions. The normal SDK unit-test jobs include the spike on Linux and Windows.
-- The [PR checks](https://github.com/edelauna/PilotSwarm/pull/61/checks) record CI results for each commit.
-- Install from the repository root. This repository-only spike uses the lockfile's workspace dependency installation; it is not a published package.
-
-## Limits
-
-- This is a new isolated orchestration, `spike::user-controlled-elicitation` version `1.0.0`.
-- Each scenario uses a temporary SQLite file at `<system-temp>/simple-elicitation-<random>/session.db`.
-- The harness kills only its own children and waits for their exit before deleting the temporary database. This also releases Windows file locks.
-- The driver uses privileged local queue access. Owner/actor authentication, revisions, MCP elicitation-ID binding, and HTTP admission are not implemented here.
-- Retry and Cancel are the only answer values. The interaction ID is the orchestration instance ID, and each run accepts only one answer.
-- The mock emits one URL and the read-only tool takes empty arguments. Multiple elicitations and preservation of arbitrary tool arguments are not tested.
-- The loopback MCP endpoint is an activity input and appears in history. It contains no credentials; the external elicitation URL is discarded.
-- A repeated URL-required response ends this small scenario as `still-needs-user`. Creating the next production card is later work.
-- The mock tool is read-only. Kills occur after the wait is committed, not during initial/resume activity execution.
-- An uncommitted activity can run again after a crash. These tests make no exactly-once claim for external mutations.
-- Exact deadline ties, queued prompts, missing-link UI, unauthorized requests, and live callback recovery remain untested.
-- No UI, URL registry, host-policy configuration, production session integration, Copilot continuation, or live `elicitation/create` callback recovery is implemented.
-- The design note in the PR body describes the proposed feature. This spike proves only the durable wait and resume behavior listed above.
+- The mock server and queue client remain alive during the worker outage.
+- The mock external authorization and the user's Retry instruction are separate actions.
+- The tool uses empty arguments. The mock returns one URL; the activity validates its hostname and discards the URL.
+- Retry before mock authorization returns `still-needs-user`. The spike then ends; it does not create another UI card.
+- Only crashes during a committed wait are tested. Uncommitted activities can run again after a crash.
+- No production UI, owner/actor authentication, revision checks, consent audit, or live `elicitation/create` handling is implemented.
+- Queue access is privileged test access. It does not establish a public authorization boundary.
+- Each test uses an owned temporary SQLite directory. Cleanup waits for all owned child processes to exit before deleting it.
