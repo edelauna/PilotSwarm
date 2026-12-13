@@ -37,7 +37,7 @@ const runtime = new Runtime(provider, {
 runtime.registerOrchestrationVersioned(NAME, VERSION, userControlledElicitation_1_0_0);
 for (const name of ['spike-request-tool', 'spike-resume-tool']) {
     runtime.registerActivity(name, async (_ctx, input) => {
-        process.send?.({ activity: name, answer: input.answer ?? null });
+        process.send?.({ pid: process.pid, activity: name, answer: input.answer ?? null });
         return callTool(input);
     });
 }

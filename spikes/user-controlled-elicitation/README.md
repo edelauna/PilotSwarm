@@ -25,7 +25,8 @@ node --test packages/sdk/test/unit/user-controlled-elicitation-spike.test.mjs
 - `orchestration.mjs`: the session calls the tool, records its deadline, and waits for Retry, Cancel, or timeout.
 - `worker.mjs`: a child process registers the orchestration and short MCP activities. It has one activity slot and one orchestration slot.
 - `mock-mcp.mjs`: a real MCP HTTP transport exposes the read-only `read_report` tool.
-- `harness.mjs`: the parent process owns the mock server, SQLite client, and tracked child workers. It owns no Duroxide Runtime.
+- `client.mjs`: an owned child process holds the SQLite client. Process exit releases its native handles.
+- `harness.mjs`: the parent owns the mock server and tracks the client and worker processes. It owns no SQLite provider or Runtime.
 - `spike.test.mjs`: six readable scenarios drive the same orchestration through public Duroxide APIs.
 
 ## What happens
@@ -64,7 +65,7 @@ node --test packages/sdk/test/unit/user-controlled-elicitation-spike.test.mjs
 
 - This is a new isolated orchestration, `spike::user-controlled-elicitation` version `1.0.0`.
 - Each scenario uses a temporary SQLite file at `<system-temp>/simple-elicitation-<random>/session.db`.
-- The harness kills only its own children and removes its temporary files after each test.
+- The harness kills only its own children and waits for their exit before deleting the temporary database. This also releases Windows file locks.
 - The driver uses privileged in-process queue access. Owner authentication and HTTP admission are not implemented here.
 - Retry and Cancel are the only answer values. This spike does not collect form data.
 - A repeated URL-required response ends this small scenario as `still-needs-user`. Creating the next production card is later work.
