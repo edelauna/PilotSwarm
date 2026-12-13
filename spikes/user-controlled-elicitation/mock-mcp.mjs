@@ -4,7 +4,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, McpError, UrlElicitationRequiredError } from '@modelcontextprotocol/sdk/types.js';
 
-export async function startMockMcp({ failureAtCall, elicitationUrl } = {}) {
+export async function startMockMcp({ failureAtCall, elicitationUrl, reportText = 'Report ready.' } = {}) {
     let authorized = false;
     let calls = 0;
     const connections = new Set();
@@ -23,7 +23,7 @@ export async function startMockMcp({ failureAtCall, elicitationUrl } = {}) {
                 url: elicitationUrl ?? 'https://auth.example.test/start?token=MOCK_URL_ONLY',
                 message: 'Complete the external step, then request Retry.',
             }]);
-            return { content: [{ type: 'text', text: 'Report ready.' }] };
+            return { content: [{ type: 'text', text: reportText }] };
         });
         res.on('close', () => { connections.delete(transport); void transport.close(); void server.close(); });
         try { await server.connect(transport); await transport.handleRequest(req, res); }

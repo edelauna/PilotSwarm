@@ -2,7 +2,7 @@
 
 - This spike tests the durable part of the proposed user-controlled design.
 - It uses real Duroxide 0.2.4, SQLite, and the MCP SDK from the repository lockfile.
-- The MCP server is a local mock. No model, paid API, credentials, browser, or UI is required.
+- The MCP server is a local mock. The CLI extension uses a local scripted model with the real Copilot CLI. No paid API, provider credentials, browser, or UI is required.
 - No production code, deployed orchestration, or earlier spike is changed.
 
 ## Run
@@ -19,6 +19,45 @@ node --test spikes/user-controlled-elicitation/spike.test.mjs
 ```bash
 node --test packages/sdk/test/unit/user-controlled-elicitation-spike.test.mjs
 ```
+
+## CLI-owned MCP extension
+
+- Run this separate integration test from the repository root:
+
+```bash
+node --test spikes/user-controlled-elicitation/cli-spike.test.mjs
+```
+
+- This test uses the lockfile's Copilot SDK 1.0.34 and bundled CLI 1.0.112. It reuses `packages/sdk/test/helpers/scripted-model.mjs`.
+- It is opt-in. The existing SDK unit-test entry point continues to run only the smaller direct-MCP tests.
+- `cli-worker.mjs` supplies `mcpServers` to Copilot. It registers no external tool and creates no direct MCP client.
+- `cli-orchestration.mjs` registers a separate orchestration, `spike::cli-owned-elicitation` version `1.0.0`. The earlier orchestration stays unchanged.
+- `cli-spike.test.mjs` drives five cases: Retry, worker restart, Retry before authorization, Cancel, and offline timeout.
+
+### CLI sequence under test
+
+- The scripted model tells the real CLI to call the MCP tool. The mock server returns `-32042`.
+- The CLI presents URL elicitation through `onElicitationRequest`. The test supplies mock user consent by returning accept.
+- Accept causes one immediate CLI retry. The external step is not complete, so that retry also returns `-32042` and the turn ends.
+- The worker saves the CLI session and stops its CLI runtime before returning safe metadata to Duroxide.
+- Duroxide commits the wait and fixed deadline. Another session uses the same worker while this session waits.
+- The restart test kills the parked worker with SIGKILL and queues Retry twice while no worker runs.
+- A replacement worker reads the durable session ID and resumes that same saved CLI session with `continuePendingWork: false`.
+- Only the explicit Retry submits a new user instruction. The CLI calls the MCP tool and returns its unpredictable report receipt.
+- Assertions check the same session ID, a different worker PID, the original deadline, one resume activity, and three total MCP calls.
+- Cancel and offline timeout add no user turn and make no further MCP calls.
+- Retry before authorization remains `still-needs-user`. It is not treated as successful authorization.
+- Privacy checks cover Duroxide status/history/KV/database, captured stderr, model requests, and CLI files for the mock private URL marker.
+
+### What this proves and what it does not
+
+- It proves an isolated CLI-owned ended attempt can hand off to a durable wait, survive worker replacement, and continue in the same saved session on explicit Retry.
+- It reuses the earlier [retry-timing probe](https://github.com/edelauna/PilotSwarm/blob/elicitation/spec-packet/docs/formal/session-orchestration/elicitation-url/probes-2026-12-10/probe7.mjs)'s finding. The older pending-external-tool probe tested a different execution route and is not used here.
+- It does not keep an original live callback open or recover a lost `elicitation/create` request.
+- The CLI has already stopped when the restart test kills the worker. The test does not inject a crash during either CLI activity.
+- The model is scripted. This proves runtime and protocol mechanics, not how a real model chooses tools or responds to arbitrary user wording.
+- CLI session files remain on the same local disk. Host loss, blob restoration, and production `ManagedSession` integration are not tested.
+- Mock consent is automatic. The test implements no consent UI, authenticated action endpoint, or unopened-link recovery.
 
 ## Read the code in this order
 
@@ -76,5 +115,5 @@ node --test packages/sdk/test/unit/user-controlled-elicitation-spike.test.mjs
 - The mock tool is read-only. Kills occur after the wait is committed, not during initial/resume activity execution.
 - An uncommitted activity can run again after a crash. These tests make no exactly-once claim for external mutations.
 - Exact deadline ties, queued prompts, missing-link UI, unauthorized requests, and live callback recovery remain untested.
-- No UI, URL registry, host-policy configuration, production session integration, Copilot continuation, or live `elicitation/create` callback recovery is implemented.
+- No UI, URL registry, host-policy configuration, production session integration, or live `elicitation/create` callback recovery is implemented. The CLI extension tests isolated Copilot continuation on explicit Retry.
 - The design note in the PR body describes the proposed feature. This spike proves only the durable wait and resume behavior listed above.

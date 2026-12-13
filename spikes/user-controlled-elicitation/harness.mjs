@@ -11,12 +11,13 @@ import { startMockMcp } from './mock-mcp.mjs';
 import { NAME, VERSION, ANSWERS } from './orchestration.mjs';
 export const value = raw => typeof raw === 'string' ? JSON.parse(raw) : raw;
 
-export async function createHarness(mockOptions = {}) {
+export async function createHarness(mockOptions = {}, workerOptions = {}) {
     const directory = await mkdtemp(join(tmpdir(), 'simple-elicitation-'));
     const database = `sqlite:${join(directory, 'session.db')}`;
     const mcp = await startMockMcp(mockOptions);
     const children = new Set();
     const activities = [];
+    const workerEvents = [];
     const sessions = new Set();
     const observations = [];
     const stderr = [];
@@ -64,9 +65,10 @@ export async function createHarness(mockOptions = {}) {
     })]));
 
     return {
-        client, mcp, activities,
+        client, mcp, activities, workerEvents,
         async startWorker() {
-            return startProcess('./worker.mjs', message => {
+            return startProcess(workerOptions.script ?? './worker.mjs', message => {
+                workerEvents.push(message);
                 if (message.activity) activities.push({ pid: message.pid, ...message });
             });
         },
@@ -76,7 +78,9 @@ export async function createHarness(mockOptions = {}) {
         },
         async beginSession(id, timeoutMs = 10_000) {
             sessions.add(id);
-            await client.startOrchestrationVersioned(id, NAME, { serverUrl: mcp.url, timeoutMs }, VERSION);
+            await client.startOrchestrationVersioned(id, workerOptions.name ?? NAME, {
+                serverUrl: mcp.url, timeoutMs, ...workerOptions.input,
+            }, VERSION);
         },
         async startSession(id, timeoutMs = 10_000) {
             await this.beginSession(id, timeoutMs);
