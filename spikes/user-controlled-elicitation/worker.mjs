@@ -1,0 +1,52 @@
+// One disposable Duroxide worker. The tests restart this process against the same SQLite file.
+import { createRequire } from 'node:module';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { NAME, VERSION, userControlledElicitation_1_0_0 } from './orchestration.mjs';
+const { Runtime, SqliteProvider } = createRequire(import.meta.url)('duroxide');
+
+async function callTool({ serverUrl }) {
+    const client = new Client({ name: 'durable-wait-spike', version: '1' }, { capabilities: { elicitation: { url: {} } } });
+    // This spike exercises ended requests only. It does not keep a live callback open.
+    client.setRequestHandler(ElicitRequestSchema, async () => ({ action: 'cancel' }));
+    try {
+        await client.connect(new StreamableHTTPClientTransport(new URL(serverUrl)));
+        const result = await client.callTool({ name: 'read_report', arguments: {} });
+        return { kind: 'result', text: result.content[0].text };
+    } catch (error) {
+        const elicitation = error.data?.elicitations?.[0];
+        if (error.code !== -32042 || !elicitation || elicitation.mode !== 'url') {
+            throw new Error('mock_mcp_request_failed');
+        }
+        const url = new URL(elicitation.url);
+        if (url.protocol !== 'https:' || url.hostname !== 'auth.example.test' || url.username || url.password) {
+            throw new Error('mock_url_rejected');
+        }
+        // The full URL is discarded. No UI or URL registry is implemented in this spike.
+        return { kind: 'user-action-required', hostname: url.hostname };
+    } finally {
+        await client.close();
+    }
+}
+
+const provider = await SqliteProvider.open(process.argv[2]);
+const runtime = new Runtime(provider, {
+    workerConcurrency: 1, orchestrationConcurrency: 1, orchestratorLockTimeoutMs: 1000,
+});
+runtime.registerOrchestrationVersioned(NAME, VERSION, userControlledElicitation_1_0_0);
+for (const name of ['spike-request-tool', 'spike-resume-tool']) {
+    runtime.registerActivity(name, async (_ctx, input) => {
+        process.send?.({ activity: name, answer: input.answer ?? null });
+        return callTool(input);
+    });
+}
+
+// A second session proves that a waiting session does not occupy the worker.
+runtime.registerActivity('spike-ping', async () => 'worker available');
+runtime.registerOrchestration('spike::availability', function* (ctx) {
+    return yield ctx.scheduleActivityTyped('spike-ping', {});
+});
+await runtime.start();
+process.send?.({ ready: true });
+process.on('SIGTERM', async () => { await runtime.shutdown(2000); process.exit(0); });
